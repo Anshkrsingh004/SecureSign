@@ -1,0 +1,6 @@
+# Development + test dependencies.
+# Installs everything in requirements.txt plus the test tooling.
+-r requirements.txt
+
+pytest>=8.0
+httpx>=0.27                   # transport for Starlette's TestClient

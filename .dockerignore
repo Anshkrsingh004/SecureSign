@@ -1,0 +1,24 @@
+# Keep the build context (and image) small and secret-free.
+.venv/
+venv/
+env/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Never ship secrets or local databases.
+.env
+.env.*
+!.env.example
+*.db
+dev.db
+
+# Not needed at runtime.
+tests/
+*.md
+.git/
+.gitignore
+.github/
+requirements-dev.txt

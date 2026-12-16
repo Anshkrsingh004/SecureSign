@@ -1,0 +1,13 @@
+[project]
+name = "securesign"
+version = "0.1.0"
+description = "Digital Document E-Signature Service — detached signatures with tamper detection."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+filterwarnings = [
+    # Forward-looking Starlette notice about its TestClient HTTP backend; not our concern.
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated:",
+]

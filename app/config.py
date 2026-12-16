@@ -1,0 +1,68 @@
+"""Application configuration, loaded from environment variables.
+
+Settings come from real environment variables or a local ``.env`` file (handy
+for development; never commit a real ``.env``). In production on Cloud Run,
+``DATABASE_URL`` and ``MASTER_KEY`` are injected from Google Secret Manager.
+
+The ``MASTER_KEY`` is validated at load time so the service fails fast at
+startup with a clear message rather than exploding on the first signing request.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from app.crypto import is_valid_master_key
+
+#: Default maximum upload size: 10 MiB.
+DEFAULT_MAX_UPLOAD_SIZE = 10 * 1024 * 1024
+
+
+class Settings(BaseSettings):
+    """Typed settings parsed from the environment.
+
+    Field names map case-insensitively to env vars, so ``database_url`` is read
+    from ``DATABASE_URL``, etc.
+    """
+
+    model_config = SettingsConfigDict(
+        env_file=".env",
+        env_file_encoding="utf-8",
+        case_sensitive=False,
+        extra="ignore",
+    )
+
+    # SQLAlchemy connection URL. Postgres in production (Neon), e.g.
+    # postgresql://user:pass@host/db?sslmode=require
+    database_url: str
+
+    # Fernet key (url-safe base64, 32 bytes) used to encrypt private keys at rest.
+    master_key: str
+
+    # Hard cap on uploaded file size, in bytes.
+    max_upload_size: int = DEFAULT_MAX_UPLOAD_SIZE
+
+    @field_validator("master_key")
+    @classmethod
+    def _validate_master_key(cls, value: str) -> str:
+        if not is_valid_master_key(value.encode()):
+            raise ValueError(
+                "MASTER_KEY is not a valid Fernet key. Generate one with:\n"
+                '  python -c "from cryptography.fernet import Fernet; '
+                'print(Fernet.generate_key().decode())"'
+            )
+        return value
+
+    @property
+    def master_key_bytes(self) -> bytes:
+        """The master key as the raw bytes Fernet expects."""
+        return self.master_key.encode()
+
+
+@lru_cache
+def get_settings() -> Settings:
+    """Return a cached Settings instance (parsed once per process)."""
+    return Settings()  # type: ignore[call-arg]  # values come from the environment

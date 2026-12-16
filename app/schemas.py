@@ -1,0 +1,100 @@
+"""Pydantic request/response models (the API's data contracts).
+
+These define exactly what the service accepts and returns, and drive the
+auto-generated OpenAPI/Swagger docs at ``/docs``.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from enum import Enum
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.crypto import Algorithm
+
+
+class IntegrityStatus(str, Enum):
+    """Outcome classification returned by the verify endpoint."""
+
+    VALID = "VALID"  # signature verifies
+    TAMPERED = "TAMPERED"  # signature fails AND the stored hash no longer matches
+    INVALID_SIGNATURE = "INVALID_SIGNATURE"  # signature fails for another reason
+    NOT_FOUND = "NOT_FOUND"  # referenced document or key doesn't exist
+
+
+# --------------------------------------------------------------------------- #
+# Keys
+# --------------------------------------------------------------------------- #
+class KeyCreateRequest(BaseModel):
+    algorithm: Algorithm = Field(
+        default=Algorithm.ECDSA_P256,
+        description="Signature algorithm for the new keypair.",
+    )
+
+
+class KeyCreateResponse(BaseModel):
+    key_id: str
+    algorithm: str
+    public_key: str = Field(description="PEM-encoded public key.")
+    created_at: datetime
+
+
+class PublicKeyResponse(BaseModel):
+    key_id: str
+    algorithm: str
+    public_key: str = Field(description="PEM-encoded public key for independent verification.")
+
+
+# --------------------------------------------------------------------------- #
+# Documents
+# --------------------------------------------------------------------------- #
+class SignResponse(BaseModel):
+    doc_id: str
+    filename: str
+    sha256_hash: str
+    signature: str = Field(description="Base64-encoded signature over the versioned envelope.")
+    signature_version: str
+    algorithm: str
+    key_id: str
+    signer_id: str
+    signed_at: datetime
+
+
+class VerifyResponse(BaseModel):
+    document_id: str | None = Field(
+        default=None, description="Document id when verifying a stored document; null otherwise."
+    )
+    signature_valid: bool
+    hash_match: bool | None = Field(
+        default=None,
+        description="Whether the uploaded file matches the stored hash. Null when there is no "
+        "stored hash to compare against (caller-supplied signature mode).",
+    )
+    integrity_status: IntegrityStatus
+    reason: str
+
+
+class AuditEntry(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    event_id: str
+    type: str
+    doc_id: str | None
+    result: str
+    actor: str | None
+    detail: str | None
+    timestamp: datetime
+
+
+class DocumentDetailResponse(BaseModel):
+    doc_id: str
+    filename: str
+    sha256_hash: str
+    signature: str
+    signature_version: str
+    algorithm: str
+    key_id: str
+    signer_id: str
+    signed_at: datetime
+    audit_trail: list[AuditEntry]

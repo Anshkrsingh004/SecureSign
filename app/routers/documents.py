@@ -1,0 +1,128 @@
+"""Document endpoints: sign, verify, and fetch detail + audit trail."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.config import get_settings
+from app.database import get_db
+from app.models import AuditLog, Document
+from app.schemas import (
+    AuditEntry,
+    DocumentDetailResponse,
+    SignResponse,
+    VerifyResponse,
+)
+from app.services import signing, verification
+
+router = APIRouter(prefix="/documents", tags=["documents"])
+
+_CHUNK_SIZE = 64 * 1024
+
+
+async def _read_upload_limited(file: UploadFile, max_size: int) -> bytes:
+    """Read an upload in chunks, raising HTTP 413 if it exceeds ``max_size``.
+
+    Counting bytes as we read is robust against a spoofed Content-Length header.
+    """
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(_CHUNK_SIZE)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_size:
+            raise HTTPException(
+                status_code=413,
+                detail=f"File exceeds the maximum allowed size of {max_size} bytes.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
+@router.post("/sign", response_model=SignResponse, summary="Sign an uploaded document")
+async def sign_document(
+    file: UploadFile = File(..., description="The document to sign."),
+    key_id: str = Form(..., description="Id of the key to sign with."),
+    signer_id: str = Form("anonymous", description="Unverified label for the signer."),
+    db: Session = Depends(get_db),
+) -> SignResponse:
+    data = await _read_upload_limited(file, get_settings().max_upload_size)
+    if not data:
+        raise HTTPException(status_code=422, detail="Uploaded document is empty.")
+
+    try:
+        document = signing.sign_document(
+            db,
+            file_bytes=data,
+            filename=file.filename or "unnamed",
+            key_id=key_id,
+            signer_id=signer_id,
+        )
+    except signing.SigningError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+    return SignResponse(
+        doc_id=document.doc_id,
+        filename=document.filename,
+        sha256_hash=document.sha256_hash,
+        signature=document.signature,
+        signature_version=document.signature_version,
+        algorithm=document.key.algorithm,
+        key_id=document.key_id,
+        signer_id=document.signer_id,
+        signed_at=document.signed_at,
+    )
+
+
+@router.post("/verify", response_model=VerifyResponse, summary="Verify a document's signature")
+async def verify_document(
+    file: UploadFile = File(..., description="The document to verify."),
+    doc_id: str | None = Form(None, description="Verify against a stored document."),
+    key_id: str | None = Form(None, description="Verify with this key (supplied-signature mode)."),
+    signature: str | None = Form(None, description="Base64 signature (supplied-signature mode)."),
+    db: Session = Depends(get_db),
+) -> VerifyResponse:
+    data = await _read_upload_limited(file, get_settings().max_upload_size)
+    if not data:
+        raise HTTPException(status_code=422, detail="Uploaded document is empty.")
+
+    try:
+        return verification.verify_document(
+            db, file_bytes=data, doc_id=doc_id, key_id=key_id, signature=signature
+        )
+    except verification.VerificationError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
+
+
+@router.get(
+    "/{doc_id}",
+    response_model=DocumentDetailResponse,
+    summary="Get document metadata, signature, and audit trail",
+)
+def get_document(doc_id: str, db: Session = Depends(get_db)) -> DocumentDetailResponse:
+    document = db.get(Document, doc_id)
+    if document is None:
+        raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found")
+
+    audit_rows = db.scalars(
+        select(AuditLog)
+        .where(AuditLog.doc_id == doc_id)
+        .order_by(AuditLog.timestamp, AuditLog.event_id)
+    ).all()
+
+    return DocumentDetailResponse(
+        doc_id=document.doc_id,
+        filename=document.filename,
+        sha256_hash=document.sha256_hash,
+        signature=document.signature,
+        signature_version=document.signature_version,
+        algorithm=document.key.algorithm,
+        key_id=document.key_id,
+        signer_id=document.signer_id,
+        signed_at=document.signed_at,
+        audit_trail=[AuditEntry.model_validate(row) for row in audit_rows],
+    )
