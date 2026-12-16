@@ -5,7 +5,8 @@ public-key cryptography, with built-in **tamper detection**: any change to a
 signed document — even a single byte — fails verification.
 
 Built with FastAPI, SQLAlchemy, PostgreSQL, and the `cryptography` library;
-containerized for Google Cloud Run.
+containerized for Google Cloud Run. Ships with a lightweight **single-page web UI**
+(served at `/`) for driving the whole flow from a browser.
 
 ---
 
@@ -107,7 +108,8 @@ app/
   audit.py         Audit-log helper
   routers/         Thin HTTP layer: keys.py, documents.py
   services/        Business logic: key_management.py, signing.py, verification.py
-tests/             Unit + API tests (crypto, keys, sign/verify, audit)
+  static/          Single-page web UI (index.html) served at /
+tests/             Unit + API tests (crypto, keys, sign/verify, audit, frontend)
 Dockerfile         Cloud Run image
 .env.example       Required environment variables
 ```
@@ -146,9 +148,12 @@ DATABASE_URL=sqlite+pysqlite:///./dev.db
 uvicorn app.main:app --reload --port 8080
 ```
 
+- **Web UI: <http://localhost:8080/>** — a single-page app to generate keys, sign,
+  verify (watch VALID → TAMPERED), and inspect the audit trail.
 - Swagger UI: <http://localhost:8080/docs>
 - OpenAPI JSON: <http://localhost:8080/openapi.json>
 - Health check: <http://localhost:8080/health>
+- Service metadata: <http://localhost:8080/info>
 
 ---
 
@@ -175,12 +180,14 @@ fails), input validation (empty / oversized uploads), and the audit trail
 
 | Method | Path                    | Description                                        |
 | ------ | ----------------------- | -------------------------------------------------- |
+| GET    | `/`                     | Single-page web UI                                 |
 | POST   | `/keys`                 | Generate a keypair; returns `key_id` + public PEM  |
 | GET    | `/keys/{id}/public`     | Fetch a public key (for independent verification)  |
 | POST   | `/documents/sign`       | Sign an uploaded file with a `key_id`              |
 | POST   | `/documents/verify`     | Verify a file by `doc_id`, or `key_id` + signature |
 | GET    | `/documents/{id}`       | Metadata, signature, and audit trail               |
 | GET    | `/health`               | Liveness check                                     |
+| GET    | `/info`                 | Service metadata (name, version)                   |
 
 **Verify response shape:**
 
