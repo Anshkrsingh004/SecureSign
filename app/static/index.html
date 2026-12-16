@@ -6,194 +6,262 @@
   <title>SecureSign</title>
   <style>
     :root {
-      --bg: #f4f6fb;
-      --panel: #ffffff;
-      --panel-2: #f7f9fc;
-      --text: #1b2330;
-      --muted: #5c6b82;
-      --border: #e2e7f0;
-      --accent: #3b5bdb;
-      --accent-ink: #ffffff;
-      --code-bg: #0f172a;
-      --code-text: #e2e8f0;
-      --ok: #1f9d55;
-      --ok-bg: #e4f7ec;
-      --bad: #d6336c;
-      --bad-bg: #fce8ef;
-      --warn: #b7791f;
-      --warn-bg: #fdf3e0;
-      --neutral: #64748b;
-      --neutral-bg: #eef1f6;
-      --shadow: 0 1px 3px rgba(16, 24, 40, .06), 0 8px 24px rgba(16, 24, 40, .05);
+      color-scheme: dark;
+      --bg: #0a0a0a;
+      --card: #161616;
+      --inset: #111111;
+      --border: rgba(255,255,255,0.10);
+      --border-strong: rgba(255,255,255,0.18);
+      --text: #fafafa;
+      --muted: #9b9b9b;
+      --faint: #6b6b6b;
+      --btn: #ededed;
+      --btn-text: #0a0a0a;
+      --ok: #86efac;
+      --bad: #f3a3a0;
+      --warn: #e6c07b;
       --radius: 14px;
+      --radius-sm: 8px;
+      --font: "Geist", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     }
-    @media (prefers-color-scheme: dark) {
-      :root {
-        --bg: #0b1020;
-        --panel: #141b2e;
-        --panel-2: #0f1526;
-        --text: #e7ecf5;
-        --muted: #9aa8c0;
-        --border: #263147;
-        --accent: #5c7cfa;
-        --accent-ink: #0b1020;
-        --code-bg: #0a0f1d;
-        --code-text: #cdd7ea;
-        --ok: #51cf66;
-        --ok-bg: #11291a;
-        --bad: #ff6b9d;
-        --bad-bg: #2b1220;
-        --warn: #ffc078;
-        --warn-bg: #2a2012;
-        --neutral: #94a3b8;
-        --neutral-bg: #1a2234;
-        --shadow: 0 1px 3px rgba(0,0,0,.4), 0 10px 30px rgba(0,0,0,.35);
-      }
+    :root[data-theme="light"] {
+      color-scheme: light;
+      --bg: #ffffff;
+      --card: #fafafa;
+      --inset: #f4f4f5;
+      --border: rgba(0,0,0,0.10);
+      --border-strong: rgba(0,0,0,0.20);
+      --text: #0a0a0a;
+      --muted: #5c5c5c;
+      --faint: #8a8a8a;
+      --btn: #0a0a0a;
+      --btn-text: #ffffff;
+      --ok: #15803d;
+      --bad: #b91c1c;
+      --warn: #92660a;
     }
     * { box-sizing: border-box; }
+    html, body { background: var(--bg); }
     body {
       margin: 0;
-      font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      background: var(--bg);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.55;
       color: var(--text);
       -webkit-font-smoothing: antialiased;
+      text-rendering: optimizeLegibility;
     }
-    header {
-      padding: 32px 20px 10px;
-      max-width: 1040px;
-      margin: 0 auto;
+    a { color: inherit; }
+    svg { display: block; }
+
+    /* Header */
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      max-width: 1080px; margin: 0 auto; padding: 20px 24px;
     }
-    .brand { display: flex; align-items: center; gap: 12px; }
-    .logo {
-      width: 40px; height: 40px; border-radius: 11px;
-      background: linear-gradient(135deg, var(--accent), #7048e8);
-      display: grid; place-items: center; color: #fff; font-size: 22px;
-      box-shadow: var(--shadow);
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; letter-spacing: -.01em; }
+    .brand .mark {
+      width: 30px; height: 30px; border: 1px solid var(--border-strong); border-radius: 8px;
+      display: grid; place-items: center; color: var(--text);
     }
-    h1 { font-size: 26px; margin: 0; letter-spacing: -.01em; }
-    .tagline { color: var(--muted); margin: 10px 0 0; max-width: 70ch; }
-    .tagline a { color: var(--accent); text-decoration: none; }
-    .tagline a:hover { text-decoration: underline; }
-    .warnbar {
-      max-width: 1040px; margin: 16px auto 0; padding: 10px 14px;
-      background: var(--warn-bg); color: var(--warn); border: 1px solid var(--border);
-      border-radius: 10px; font-size: 13px;
+    .nav-right { display: flex; align-items: center; gap: 8px; }
+    .ghost {
+      display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
+      color: var(--muted); font-size: 13px; font-weight: 500;
+      padding: 7px 12px; border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: transparent; cursor: pointer; font-family: inherit;
     }
+    .ghost:hover { color: var(--text); border-color: var(--border-strong); }
+    .icon-btn {
+      width: 34px; height: 34px; padding: 0; display: grid; place-items: center;
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      background: transparent; color: var(--muted); cursor: pointer;
+    }
+    .icon-btn:hover { color: var(--text); border-color: var(--border-strong); }
+
+    /* Hero */
+    .hero { max-width: 1080px; margin: 0 auto; padding: 36px 24px 10px; }
+    .eyebrow {
+      font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+      color: var(--faint); font-weight: 500; margin: 0 0 14px;
+    }
+    .hero h1 {
+      margin: 0; font-size: clamp(30px, 5vw, 44px); font-weight: 600;
+      letter-spacing: -.03em; line-height: 1.05;
+    }
+    .hero p { margin: 16px 0 0; color: var(--muted); max-width: 62ch; }
+    .hero p a { color: var(--text); text-underline-offset: 3px; }
+    .note {
+      display: flex; gap: 9px; align-items: flex-start;
+      max-width: 1080px; margin: 22px auto 0; padding: 0 24px;
+      color: var(--faint); font-size: 12.5px;
+    }
+    .note svg { flex: none; margin-top: 1px; }
+    .note code { font-family: var(--mono); color: var(--muted); }
+
+    /* Grid */
     main {
-      max-width: 1040px; margin: 0 auto; padding: 18px 20px 60px;
-      display: grid; grid-template-columns: 1fr 1fr; gap: 18px;
+      max-width: 1080px; margin: 0 auto; padding: 22px 24px 72px;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 16px;
     }
-    @media (max-width: 820px) { main { grid-template-columns: 1fr; } }
+    @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
     .card {
-      background: var(--panel); border: 1px solid var(--border);
-      border-radius: var(--radius); padding: 20px; box-shadow: var(--shadow);
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius); padding: 22px;
     }
-    .card h2 { margin: 0 0 4px; font-size: 17px; display: flex; align-items: center; gap: 9px; }
-    .step { width: 22px; height: 22px; border-radius: 50%; background: var(--accent);
-      color: var(--accent-ink); font-size: 12px; font-weight: 700; display: grid; place-items: center; }
-    .card p.hint { color: var(--muted); font-size: 13px; margin: 2px 0 16px; }
-    label { display: block; font-size: 13px; font-weight: 600; margin: 12px 0 5px; }
+    .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }
+    .card-head .ic { color: var(--muted); }
+    .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+    .card-head .idx { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
+    .hint { color: var(--muted); font-size: 13px; margin: 8px 0 18px; }
+
+    label { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
     input[type=text], select, input[type=file] {
-      width: 100%; padding: 9px 11px; border: 1px solid var(--border);
-      border-radius: 9px; background: var(--panel-2); color: var(--text); font: inherit;
+      width: 100%; padding: 10px 12px; font-family: inherit; font-size: 14px;
+      color: var(--text); background: var(--inset);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
     }
-    input[type=file] { padding: 7px; }
-    input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
-    .row { display: flex; gap: 10px; }
-    .row > * { flex: 1; }
-    button {
-      margin-top: 16px; width: 100%; padding: 11px 14px; border: 0; border-radius: 10px;
-      background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700;
-      cursor: pointer; transition: filter .15s ease;
+    input[type=file] { padding: 8px 10px; color: var(--muted); }
+    input[type=file]::file-selector-button {
+      font-family: inherit; font-size: 13px; margin-right: 10px; padding: 6px 11px;
+      border: 1px solid var(--border); border-radius: 6px; background: var(--card);
+      color: var(--text); cursor: pointer;
     }
-    button:hover { filter: brightness(1.07); }
-    button:disabled { opacity: .55; cursor: progress; }
-    .seg { display: flex; gap: 8px; margin: 6px 0 2px; }
-    .seg label { flex: 1; margin: 0; font-weight: 600; }
+    input:focus, select:focus { outline: none; border-color: var(--border-strong); }
+    select { appearance: none; }
+    .row { display: flex; gap: 12px; }
+    .row > * { flex: 1; min-width: 0; }
+
+    button.action {
+      margin-top: 18px; width: 100%; padding: 11px 14px; font-family: inherit;
+      font-size: 14px; font-weight: 600; cursor: pointer;
+      background: var(--btn); color: var(--btn-text);
+      border: 1px solid transparent; border-radius: var(--radius-sm);
+      transition: opacity .15s ease;
+    }
+    button.action:hover { opacity: .88; }
+    button.action:disabled { opacity: .5; cursor: progress; }
+
+    /* Segmented control */
+    .seg { display: flex; gap: 8px; margin-top: 6px; }
+    .seg label { flex: 1; margin: 0; }
     .seg input { position: absolute; opacity: 0; pointer-events: none; }
     .seg span {
-      display: block; text-align: center; padding: 8px; border: 1px solid var(--border);
-      border-radius: 9px; background: var(--panel-2); color: var(--muted); font-size: 13px; cursor: pointer;
+      display: block; text-align: center; padding: 9px; font-size: 13px; cursor: pointer;
+      color: var(--muted); background: var(--inset);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
     }
-    .seg input:checked + span { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
-    .result { margin-top: 16px; display: none; }
+    .seg input:checked + span { color: var(--text); border-color: var(--border-strong); background: var(--card); }
+
+    /* Results */
+    .result { margin-top: 18px; display: none; }
     .result.show { display: block; }
-    .badge {
-      display: inline-flex; align-items: center; gap: 7px; font-weight: 800; letter-spacing: .02em;
-      padding: 8px 14px; border-radius: 999px; font-size: 15px; margin-bottom: 10px;
-    }
-    .badge.ok { background: var(--ok-bg); color: var(--ok); }
-    .badge.bad { background: var(--bad-bg); color: var(--bad); }
-    .badge.warn { background: var(--warn-bg); color: var(--warn); }
-    .badge.neutral { background: var(--neutral-bg); color: var(--neutral); }
     .kv { font-size: 13px; }
-    .kv div { display: flex; gap: 8px; padding: 3px 0; border-bottom: 1px dashed var(--border); }
-    .kv div:last-child { border-bottom: 0; }
-    .kv b { color: var(--muted); font-weight: 600; min-width: 130px; }
+    .kv > div { display: flex; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--border); }
+    .kv > div:last-child { border-bottom: 0; }
+    .kv b { color: var(--muted); font-weight: 500; min-width: 120px; }
     .kv span { word-break: break-all; }
+    .mono { font-family: var(--mono); }
     pre {
-      background: var(--code-bg); color: var(--code-text); padding: 12px; border-radius: 10px;
-      overflow-x: auto; font-size: 12px; margin: 10px 0 0; max-height: 220px;
+      background: var(--inset); color: var(--muted); border: 1px solid var(--border);
+      padding: 12px; border-radius: var(--radius-sm); overflow-x: auto;
+      font-size: 11.5px; line-height: 1.5; margin: 12px 0 0; max-height: 210px;
+      font-family: var(--mono);
     }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-    .copy { background: transparent; color: var(--accent); border: 1px solid var(--border);
-      width: auto; margin: 8px 0 0; padding: 5px 10px; font-size: 12px; font-weight: 600; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 12.5px; }
-    th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
-    th { color: var(--muted); font-weight: 600; }
-    td.result-cell { font-weight: 700; }
-    .err { color: var(--bad); font-size: 13px; margin-top: 10px; }
-    .full { grid-column: 1 / -1; }
-    footer { max-width: 1040px; margin: 0 auto; padding: 0 20px 40px; color: var(--muted); font-size: 12.5px; }
-    code { background: var(--neutral-bg); padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+    .copy {
+      margin-top: 10px; padding: 6px 11px; font-family: inherit; font-size: 12px; font-weight: 500;
+      color: var(--muted); background: transparent;
+      border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
+    }
+    .copy:hover { color: var(--text); border-color: var(--border-strong); }
+
+    .badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 8px 14px; border-radius: 999px; font-weight: 600; font-size: 14px;
+      letter-spacing: .01em; margin-bottom: 14px;
+      border: 1px solid var(--border-strong); background: var(--inset);
+    }
+    .badge.ok { color: var(--ok); }
+    .badge.bad { color: var(--bad); }
+    .badge.warn { color: var(--warn); }
+    .badge.neutral { color: var(--muted); }
+
+    table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
+    th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); }
+    th { color: var(--faint); font-weight: 500; }
+    td.rc { font-weight: 600; }
+
+    .err { color: var(--bad); font-size: 13px; margin-top: 12px; min-height: 0; }
+    footer {
+      max-width: 1080px; margin: 0 auto; padding: 0 24px 48px;
+      color: var(--faint); font-size: 12.5px; border-top: 1px solid var(--border);
+      padding-top: 22px;
+    }
   </style>
 </head>
 <body>
-  <header>
+  <nav class="nav">
     <div class="brand">
-      <div class="logo">&#128273;</div>
-      <div>
-        <h1>SecureSign</h1>
-      </div>
+      <span class="mark" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+      </span>
+      SecureSign
     </div>
-    <p class="tagline">
-      Digitally sign documents and verify them with public-key cryptography.
-      Uses <strong>detached signatures</strong> &mdash; only a document's hash and signature are
-      stored, never the file &mdash; so any change to a signed document fails verification.
-      Full API docs at <a href="/docs">/docs</a>.
-    </p>
-  </header>
+    <div class="nav-right">
+      <a class="ghost" href="/docs">API docs</a>
+      <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
+    </div>
+  </nav>
 
-  <div class="warnbar">
-    &#9888; Demo build: callers are not authenticated and <code>signer_id</code> is an unverified
-    label. Suitable for a controlled demo, not public production use.
+  <section class="hero">
+    <p class="eyebrow">Digital document e-signature</p>
+    <h1>Sign documents.<br />Prove they're untouched.</h1>
+    <p>
+      Public-key signatures with detached hashing &mdash; the file is never stored, and a
+      single changed byte fails verification. ECDSA&nbsp;P-256 and RSA-3072, with a full
+      audit trail. Explore the <a href="/docs">API</a>.
+    </p>
+  </section>
+
+  <div class="note">
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
+    <span>Demo build: callers are not authenticated and <code>signer_id</code> is an unverified label. Suitable for a controlled demo, not public production use.</span>
   </div>
 
   <main>
     <!-- 1. Generate key -->
     <section class="card">
-      <h2><span class="step">1</span> Generate a key</h2>
+      <div class="card-head">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
+        <h2>Generate a key</h2>
+        <span class="idx">01</span>
+      </div>
       <p class="hint">Create a signing keypair. The private key is encrypted at rest and never leaves the server.</p>
       <label for="algo">Algorithm</label>
       <select id="algo">
-        <option value="ECDSA-P256">ECDSA&nbsp;P-256 (recommended)</option>
+        <option value="ECDSA-P256">ECDSA P-256 (recommended)</option>
         <option value="RSA-3072">RSA-3072 (RSA-PSS)</option>
       </select>
-      <button id="btn-key">Generate keypair</button>
+      <button class="action" id="btn-key">Generate keypair</button>
       <div class="result" id="key-result">
         <div class="kv">
           <div><b>key_id</b><span class="mono" id="key-id"></span></div>
           <div><b>algorithm</b><span id="key-algo"></span></div>
         </div>
         <button class="copy" data-copy="key-id">Copy key_id</button>
-        <pre id="key-pem" class="mono"></pre>
+        <pre id="key-pem"></pre>
       </div>
       <div class="err" id="key-err"></div>
     </section>
 
     <!-- 2. Sign -->
     <section class="card">
-      <h2><span class="step">2</span> Sign a document</h2>
+      <div class="card-head">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
+        <h2>Sign a document</h2>
+        <span class="idx">02</span>
+      </div>
       <p class="hint">Upload any file to sign it with a key. The file itself is not stored.</p>
       <label for="sign-file">Document</label>
       <input type="file" id="sign-file" />
@@ -207,7 +275,7 @@
           <input type="text" id="sign-signer" placeholder="anonymous" />
         </div>
       </div>
-      <button id="btn-sign">Sign document</button>
+      <button class="action" id="btn-sign">Sign document</button>
       <div class="result" id="sign-result">
         <div class="kv">
           <div><b>doc_id</b><span class="mono" id="sign-doc"></span></div>
@@ -215,15 +283,19 @@
           <div><b>algorithm</b><span id="sign-algo"></span></div>
         </div>
         <button class="copy" data-copy="sign-doc">Copy doc_id</button>
-        <pre id="sign-sig" class="mono"></pre>
+        <pre id="sign-sig"></pre>
       </div>
       <div class="err" id="sign-err"></div>
     </section>
 
     <!-- 3. Verify -->
     <section class="card">
-      <h2><span class="step">3</span> Verify a document</h2>
-      <p class="hint">Re-upload a file to check it against a stored signature. Tamper with the file first to watch it fail.</p>
+      <div class="card-head">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
+        <h2>Verify a document</h2>
+        <span class="idx">03</span>
+      </div>
+      <p class="hint">Re-upload a file to check it against a stored signature. Tamper with it first to watch it fail.</p>
       <label>Mode</label>
       <div class="seg">
         <label><input type="radio" name="vmode" value="doc" checked /><span>By doc_id</span></label>
@@ -241,7 +313,7 @@
         <label for="verify-sig">signature (base64)</label>
         <input type="text" id="verify-sig" class="mono" />
       </div>
-      <button id="btn-verify">Verify</button>
+      <button class="action" id="btn-verify">Verify</button>
       <div class="result" id="verify-result">
         <div id="verify-badge"></div>
         <div class="kv">
@@ -256,11 +328,15 @@
 
     <!-- 4. Document detail -->
     <section class="card">
-      <h2><span class="step">4</span> Document &amp; audit trail</h2>
+      <div class="card-head">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
+        <h2>Document &amp; audit trail</h2>
+        <span class="idx">04</span>
+      </div>
       <p class="hint">Look up a document's metadata, signature, and the full history of sign/verify events.</p>
       <label for="detail-doc">doc_id</label>
       <input type="text" id="detail-doc" class="mono" placeholder="sign a document first" />
-      <button id="btn-detail">Look up</button>
+      <button class="action" id="btn-detail">Look up</button>
       <div class="result" id="detail-result">
         <div class="kv">
           <div><b>filename</b><span id="d-file"></span></div>
@@ -274,12 +350,27 @@
     </section>
   </main>
 
-  <footer>
-    SecureSign &middot; ECDSA&nbsp;P-256 &amp; RSA-3072 &middot; detached signatures with tamper detection.
-  </footer>
+  <footer>SecureSign &middot; ECDSA P-256 &amp; RSA-3072 &middot; detached signatures with tamper detection.</footer>
 
   <script>
     const $ = (id) => document.getElementById(id);
+
+    // Theme toggle (dark by default, like a clean monochrome console).
+    const root = document.documentElement;
+    const SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+    const savedTheme = localStorage.getItem("ss-theme");
+    if (savedTheme) root.dataset.theme = savedTheme;
+    function paintTheme() {
+      const isLight = root.dataset.theme === "light";
+      $("theme-toggle").innerHTML = isLight ? MOON : SUN;
+    }
+    $("theme-toggle").addEventListener("click", () => {
+      root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
+      localStorage.setItem("ss-theme", root.dataset.theme);
+      paintTheme();
+    });
+    paintTheme();
 
     async function api(path, opts) {
       const res = await fetch(path, opts);
@@ -287,28 +378,23 @@
       const body = ct.includes("application/json") ? await res.json() : await res.text();
       return { ok: res.ok, status: res.status, body };
     }
-    function show(id) { $(id).classList.add("show"); }
-    function setErr(id, msg) { $(id).textContent = msg || ""; }
+    const show = (id) => $(id).classList.add("show");
+    const setErr = (id, msg) => { $(id).textContent = msg || ""; };
     function detailOf(body) {
-      if (body && typeof body === "object" && "detail" in body) {
+      if (body && typeof body === "object" && "detail" in body)
         return typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
-      }
       return typeof body === "string" ? body : JSON.stringify(body);
     }
-    function fmtTime(s) { try { return new Date(s).toLocaleString(); } catch { return s; } }
+    const fmtTime = (s) => { try { return new Date(s).toLocaleString(); } catch { return s; } };
 
-    // Copy buttons
     document.querySelectorAll(".copy").forEach((b) => {
       b.addEventListener("click", () => {
-        const text = $(b.dataset.copy).textContent;
-        navigator.clipboard.writeText(text).then(() => {
-          const old = b.textContent; b.textContent = "Copied!";
-          setTimeout(() => (b.textContent = old), 1200);
+        navigator.clipboard.writeText($(b.dataset.copy).textContent).then(() => {
+          const old = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = old), 1200);
         });
       });
     });
 
-    // Verify mode toggle
     document.querySelectorAll('input[name=vmode]').forEach((r) => {
       r.addEventListener("change", () => {
         const sig = document.querySelector('input[name=vmode]:checked').value === "sig";
@@ -317,30 +403,20 @@
       });
     });
 
-    async function withBusy(btn, fn) {
-      btn.disabled = true;
-      try { await fn(); } finally { btn.disabled = false; }
-    }
+    async function withBusy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
 
-    // 1. Generate key
     $("btn-key").addEventListener("click", () => withBusy($("btn-key"), async () => {
       setErr("key-err");
-      const r = await api("/keys", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ algorithm: $("algo").value }),
-      });
+      const r = await api("/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ algorithm: $("algo").value }) });
       if (!r.ok) return setErr("key-err", "Error " + r.status + ": " + detailOf(r.body));
       $("key-id").textContent = r.body.key_id;
       $("key-algo").textContent = r.body.algorithm;
       $("key-pem").textContent = r.body.public_key;
       show("key-result");
-      // chain into sign + verify forms
       $("sign-key").value = r.body.key_id;
       $("verify-key").value = r.body.key_id;
     }));
 
-    // 2. Sign
     $("btn-sign").addEventListener("click", () => withBusy($("btn-sign"), async () => {
       setErr("sign-err");
       const f = $("sign-file").files[0];
@@ -358,18 +434,16 @@
       $("sign-algo").textContent = r.body.algorithm;
       $("sign-sig").textContent = r.body.signature;
       show("sign-result");
-      // chain into verify + detail
       $("verify-doc").value = r.body.doc_id;
       $("verify-sig").value = r.body.signature;
       $("detail-doc").value = r.body.doc_id;
     }));
 
-    // 3. Verify
     const BADGE = {
-      VALID: ["ok", "✔ VALID"],
-      TAMPERED: ["bad", "✖ TAMPERED"],
-      INVALID_SIGNATURE: ["warn", "✖ INVALID SIGNATURE"],
-      NOT_FOUND: ["neutral", "? NOT FOUND"],
+      VALID: ["ok", "✓ VALID"],
+      TAMPERED: ["bad", "✗ TAMPERED"],
+      INVALID_SIGNATURE: ["warn", "✗ INVALID SIGNATURE"],
+      NOT_FOUND: ["neutral", "— NOT FOUND"],
     };
     $("btn-verify").addEventListener("click", () => withBusy($("btn-verify"), async () => {
       setErr("verify-err");
@@ -398,7 +472,6 @@
       show("verify-result");
     }));
 
-    // 4. Document detail
     $("btn-detail").addEventListener("click", () => withBusy($("btn-detail"), async () => {
       setErr("detail-err");
       const id = $("detail-doc").value.trim();
@@ -412,11 +485,11 @@
       const tbody = $("d-audit").querySelector("tbody");
       tbody.innerHTML = "";
       (r.body.audit_trail || []).forEach((e) => {
-        const tr = document.createElement("tr");
         const okish = e.result === "SUCCESS" || e.result === "VALID";
+        const tr = document.createElement("tr");
         tr.innerHTML =
           "<td>" + e.type + "</td>" +
-          '<td class="result-cell" style="color:' + (okish ? "var(--ok)" : "var(--bad)") + '">' + e.result + "</td>" +
+          '<td class="rc" style="color:' + (okish ? "var(--ok)" : "var(--bad)") + '">' + e.result + "</td>" +
           "<td>" + (e.actor || "—") + "</td>" +
           "<td>" + fmtTime(e.timestamp) + "</td>";
         tbody.appendChild(tr);
