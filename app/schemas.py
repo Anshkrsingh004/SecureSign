@@ -45,6 +45,13 @@ class IntegrityStatus(str, Enum):
     NOT_FOUND = "NOT_FOUND"  # referenced document or key doesn't exist
 
 
+class KeyStatus(str, Enum):
+    """Lifecycle state of a signing key."""
+
+    ACTIVE = "active"  # usable for signing
+    REVOKED = "revoked"  # retired; cannot sign, but old signatures still verify
+
+
 # --------------------------------------------------------------------------- #
 # Keys
 # --------------------------------------------------------------------------- #
@@ -66,6 +73,21 @@ class PublicKeyResponse(BaseModel):
     key_id: str
     algorithm: str
     public_key: str = Field(description="PEM-encoded public key for independent verification.")
+
+
+class KeyMetadataResponse(BaseModel):
+    """Key metadata (no key material) for listing and lifecycle operations."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    key_id: str
+    algorithm: str
+    status: KeyStatus
+    created_at: datetime
+    revoked_at: datetime | None = None
+    replaced_by_key_id: str | None = Field(
+        default=None, description="Successor key id, set when this key was rotated."
+    )
 
 
 # --------------------------------------------------------------------------- #
@@ -94,6 +116,12 @@ class VerifyResponse(BaseModel):
         "stored hash to compare against (caller-supplied signature mode).",
     )
     integrity_status: IntegrityStatus
+    key_status: KeyStatus | None = Field(
+        default=None,
+        description="Lifecycle state of the signing key, when known. A valid signature "
+        "stays valid even if the key was later revoked — revocation is reported here as "
+        "separate context, it does not change integrity_status.",
+    )
     reason: str
 
 

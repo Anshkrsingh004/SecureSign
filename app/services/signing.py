@@ -8,6 +8,7 @@ from app import crypto
 from app.audit import record_audit
 from app.crypto import Algorithm
 from app.models import Document
+from app.schemas import KeyStatus
 from app.services.key_management import get_key
 
 
@@ -65,6 +66,17 @@ def sign_document(
         )
         db.commit()
         raise SigningError(403, "You do not have permission to sign with this key.")
+
+    if key.status == KeyStatus.REVOKED.value:
+        record_audit(
+            db,
+            event_type="sign",
+            result="KEY_REVOKED",
+            actor=signer_id,
+            detail=f"key_id={key_id} is revoked",
+        )
+        db.commit()
+        raise SigningError(403, "This key has been revoked and can no longer sign.")
 
     algorithm = Algorithm(key.algorithm)
     digest = crypto.sha256_digest(file_bytes)

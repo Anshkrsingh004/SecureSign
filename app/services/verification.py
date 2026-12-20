@@ -19,11 +19,24 @@ from app import crypto
 from app.audit import record_audit
 from app.crypto import Algorithm
 from app.models import Document, Key
-from app.schemas import IntegrityStatus, VerifyResponse
+from app.schemas import IntegrityStatus, KeyStatus, VerifyResponse
 
 _VALID_REASON = "Signature is valid; the document is authentic and unmodified."
 _TAMPERED_REASON = "Document content differs from what was signed — verification failed."
 _INVALID_REASON = "Signature does not verify for this document and key."
+_REVOKED_NOTE = " (Note: the signing key has since been revoked.)"
+
+
+def _key_status_and_reason(key: Key, reason: str) -> tuple[KeyStatus, str]:
+    """Resolve a key's lifecycle status and append a note to ``reason`` if revoked.
+
+    A revoked key does not make a valid signature invalid — the cryptography is
+    unchanged — so this is reported as context alongside ``integrity_status``.
+    """
+    status = KeyStatus(key.status)
+    if status == KeyStatus.REVOKED:
+        reason = reason + _REVOKED_NOTE
+    return status, reason
 
 
 class VerificationError(Exception):
@@ -97,14 +110,15 @@ def _verify_stored(db: Session, file_bytes: bytes, doc_id: str) -> VerifyRespons
     )
 
     status, reason = _classify(signature_valid, hash_match)
+    key_status, reason = _key_status_and_reason(key, reason)
     record_audit(
         db, event_type="verify", result=status.value, doc_id=doc_id,
-        detail=f"hash_match={hash_match}",
+        detail=f"hash_match={hash_match} key_status={key_status.value}",
     )
     db.commit()
     return VerifyResponse(
         document_id=doc_id, signature_valid=signature_valid, hash_match=hash_match,
-        integrity_status=status, reason=reason,
+        integrity_status=status, key_status=key_status, reason=reason,
     )
 
 
@@ -133,11 +147,13 @@ def _verify_supplied(
 
     status = IntegrityStatus.VALID if signature_valid else IntegrityStatus.INVALID_SIGNATURE
     reason = _VALID_REASON if signature_valid else _INVALID_REASON
+    key_status, reason = _key_status_and_reason(key, reason)
     record_audit(
-        db, event_type="verify", result=status.value, doc_id=None, detail=f"key_id={key_id}"
+        db, event_type="verify", result=status.value, doc_id=None,
+        detail=f"key_id={key_id} key_status={key_status.value}",
     )
     db.commit()
     return VerifyResponse(
         document_id=None, signature_valid=signature_valid, hash_match=None,
-        integrity_status=status, reason=reason,
+        integrity_status=status, key_status=key_status, reason=reason,
     )

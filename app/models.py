@@ -55,6 +55,16 @@ class Key(Base):
     owner_id: Mapped[str] = mapped_column(
         String(32), ForeignKey("users.user_id"), index=True, nullable=False
     )
+    # Lifecycle: "active" keys can sign; "revoked" keys cannot. Revocation is a
+    # soft state change — the key row stays so old signatures remain verifiable.
+    status: Mapped[str] = mapped_column(String(16), default="active", nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Set when this key was rotated: points at the successor key that replaced it.
+    replaced_by_key_id: Mapped[str | None] = mapped_column(
+        String(32), ForeignKey("keys.key_id"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
