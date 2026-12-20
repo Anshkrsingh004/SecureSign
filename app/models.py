@@ -28,6 +28,21 @@ def _utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
+class User(Base):
+    """An authenticated account. Owns keys and is the authoritative signer id."""
+
+    __tablename__ = "users"
+
+    user_id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_new_uuid)
+    email: Mapped[str] = mapped_column(String(256), unique=True, index=True, nullable=False)
+    password_hash: Mapped[str] = mapped_column(Text, nullable=False)  # bcrypt
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    keys: Mapped[list["Key"]] = relationship(back_populates="owner")
+
+
 class Key(Base):
     """A signing keypair. The private key is stored *encrypted* (Fernet)."""
 
@@ -37,10 +52,14 @@ class Key(Base):
     public_key: Mapped[str] = mapped_column(Text, nullable=False)  # PEM
     encrypted_private_key: Mapped[str] = mapped_column(Text, nullable=False)  # Fernet token
     algorithm: Mapped[str] = mapped_column(String(32), nullable=False)
+    owner_id: Mapped[str] = mapped_column(
+        String(32), ForeignKey("users.user_id"), index=True, nullable=False
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
 
+    owner: Mapped["User"] = relationship(back_populates="keys")
     documents: Mapped[list["Document"]] = relationship(back_populates="key")
 
 

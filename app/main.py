@@ -16,7 +16,7 @@ from fastapi.responses import HTMLResponse
 
 from app import __version__
 from app.database import init_db
-from app.routers import documents, keys
+from app.routers import auth, documents, keys
 
 STATIC_DIR = Path(__file__).parent / "static"
 
@@ -29,9 +29,11 @@ document fails verification (tamper detection).
 Supported algorithms: **ECDSA P-256** and **RSA-3072 (RSA-PSS)**. Private keys
 are encrypted at rest with Fernet.
 
-> **Security note:** this version does not authenticate callers. `signer_id` is
-> an unverified label and the signing endpoint is unrestricted — suitable for a
-> controlled demo only. Add authentication/authorization before public use.
+**Authentication.** Register an account and log in at `/auth/token` to get a
+bearer token. Creating keys and signing require authentication; you can only
+sign with keys you own, and the signer identity is taken from your account —
+not a caller-supplied label. Public-key fetch and verification stay open so
+anyone can verify a signature independently.
 """
 
 
@@ -49,6 +51,7 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+app.include_router(auth.router)
 app.include_router(keys.router)
 app.include_router(documents.router)
 

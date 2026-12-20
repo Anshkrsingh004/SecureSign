@@ -14,6 +14,8 @@ from cryptography.fernet import Fernet
 
 # A throwaway master key for the test process (unless one is already provided).
 os.environ.setdefault("MASTER_KEY", Fernet.generate_key().decode())
+# A throwaway JWT secret for the test process (unless one is already provided).
+os.environ.setdefault("JWT_SECRET", "test-jwt-secret-at-least-16-characters-long")
 # Force the DB to the test target, overriding any real DATABASE_URL in the env.
 os.environ["DATABASE_URL"] = os.environ.get(
     "TEST_DATABASE_URL", "sqlite+pysqlite:///:memory:"
@@ -40,3 +42,30 @@ def client():
     """A TestClient bound to the app (runs startup/shutdown lifespan)."""
     with TestClient(app) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def register_user(client):
+    """Factory: register an account and return a bearer access token for it.
+
+    Lets a single test act as more than one user (e.g. ownership checks)."""
+
+    def _make(email: str = "user@example.com", password: str = "password123") -> str:
+        client.post("/auth/register", json={"email": email, "password": password})
+        resp = client.post("/auth/token", data={"username": email, "password": password})
+        return resp.json()["access_token"]
+
+    return _make
+
+
+@pytest.fixture
+def auth_client(register_user):
+    """A *separate* TestClient pre-authenticated as a default user.
+
+    It's a distinct instance from the ``client`` fixture (they share the app and
+    DB), so a test can request both and have one authenticated and one not."""
+    token = register_user()
+    authed = TestClient(app)
+    authed.headers["Authorization"] = f"Bearer {token}"
+    with authed:
+        yield authed

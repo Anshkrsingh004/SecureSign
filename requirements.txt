@@ -7,3 +7,6 @@ pydantic>=2.6
 pydantic-settings>=2.1
 cryptography>=42.0
 python-multipart>=0.0.9       # required by FastAPI for file uploads / form fields
+pyjwt>=2.8                    # JSON Web Tokens for authentication
+bcrypt>=4.1                   # password hashing
+email-validator>=2.1          # validates EmailStr fields

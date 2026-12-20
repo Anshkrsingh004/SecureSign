@@ -8,7 +8,8 @@ from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import AuditLog, Document
+from app.dependencies import get_current_user
+from app.models import AuditLog, Document, User
 from app.schemas import (
     AuditEntry,
     DocumentDetailResponse,
@@ -46,9 +47,9 @@ async def _read_upload_limited(file: UploadFile, max_size: int) -> bytes:
 @router.post("/sign", response_model=SignResponse, summary="Sign an uploaded document")
 async def sign_document(
     file: UploadFile = File(..., description="The document to sign."),
-    key_id: str = Form(..., description="Id of the key to sign with."),
-    signer_id: str = Form("anonymous", description="Unverified label for the signer."),
+    key_id: str = Form(..., description="Id of the key to sign with (must be owned by you)."),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ) -> SignResponse:
     data = await _read_upload_limited(file, get_settings().max_upload_size)
     if not data:
@@ -60,7 +61,9 @@ async def sign_document(
             file_bytes=data,
             filename=file.filename or "unnamed",
             key_id=key_id,
-            signer_id=signer_id,
+            owner_id=current_user.user_id,
+            # The signer identity is now authenticated, not a caller-supplied label.
+            signer_id=current_user.email,
         )
     except signing.SigningError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail) from exc
@@ -103,9 +106,17 @@ async def verify_document(
     response_model=DocumentDetailResponse,
     summary="Get document metadata, signature, and audit trail",
 )
-def get_document(doc_id: str, db: Session = Depends(get_db)) -> DocumentDetailResponse:
+def get_document(
+    doc_id: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> DocumentDetailResponse:
     document = db.get(Document, doc_id)
     if document is None:
+        raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found")
+
+    # A document belongs to whoever owns the key it was signed with.
+    if document.key.owner_id != current_user.user_id:
         raise HTTPException(status_code=404, detail=f"Document '{doc_id}' not found")
 
     audit_rows = db.scalars(

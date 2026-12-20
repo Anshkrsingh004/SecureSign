@@ -15,15 +15,15 @@ def _verify(client, content, **form):
     return client.post("/documents/verify", files=files, data=form)
 
 
-def test_audit_trail_records_sign_and_both_verify_outcomes(client):
-    key_id = client.post("/keys", json={}).json()["key_id"]
+def test_audit_trail_records_sign_and_both_verify_outcomes(auth_client):
+    key_id = auth_client.post("/keys", json={}).json()["key_id"]
     content = b"audited content"
-    doc_id = _sign(client, key_id, content).json()["doc_id"]
+    doc_id = _sign(auth_client, key_id, content).json()["doc_id"]
 
-    _verify(client, content, doc_id=doc_id)  # succeeds -> VALID
-    _verify(client, b"tampered!", doc_id=doc_id)  # fails -> TAMPERED
+    _verify(auth_client, content, doc_id=doc_id)  # succeeds -> VALID
+    _verify(auth_client, b"tampered!", doc_id=doc_id)  # fails -> TAMPERED
 
-    detail = client.get(f"/documents/{doc_id}").json()
+    detail = auth_client.get(f"/documents/{doc_id}").json()
     trail = detail["audit_trail"]
 
     types = [e["type"] for e in trail]
@@ -39,6 +39,11 @@ def test_audit_trail_records_sign_and_both_verify_outcomes(client):
     assert all(e["timestamp"] for e in trail)
 
 
-def test_get_document_not_found(client):
-    resp = client.get("/documents/does-not-exist")
+def test_get_document_not_found(auth_client):
+    resp = auth_client.get("/documents/does-not-exist")
     assert resp.status_code == 404
+
+
+def test_get_document_requires_auth(client):
+    resp = client.get("/documents/anything")
+    assert resp.status_code == 401

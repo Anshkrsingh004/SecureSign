@@ -10,8 +10,8 @@ from app.crypto import Algorithm
 from app.models import Key
 
 
-def create_key(db: Session, algorithm: Algorithm) -> Key:
-    """Generate a keypair, encrypt the private half, and persist it.
+def create_key(db: Session, algorithm: Algorithm, *, owner_id: str) -> Key:
+    """Generate a keypair, encrypt the private half, and persist it under an owner.
 
     The plaintext private PEM exists only as a local variable here and is never
     returned, stored, or logged — only its Fernet-encrypted form is saved.
@@ -24,6 +24,7 @@ def create_key(db: Session, algorithm: Algorithm) -> Key:
         public_key=public_pem.decode("ascii"),
         encrypted_private_key=encrypted_private_key,
         algorithm=algorithm.value,
+        owner_id=owner_id,
     )
     db.add(key)
     db.commit()

@@ -45,6 +45,27 @@ class Settings(BaseSettings):
     # Hard cap on uploaded file size, in bytes.
     max_upload_size: int = DEFAULT_MAX_UPLOAD_SIZE
 
+    # --- Auth / JWT ---------------------------------------------------------
+    # Secret used to sign JWT access tokens (HMAC). REQUIRED — like MASTER_KEY,
+    # inject it from Secret Manager in production and never commit a real value.
+    jwt_secret: str
+
+    # HMAC algorithm for JWTs. HS256 is the standard symmetric choice.
+    jwt_algorithm: str = "HS256"
+
+    # How long an issued access token stays valid, in minutes.
+    access_token_expire_minutes: int = 30
+
+    @field_validator("jwt_secret")
+    @classmethod
+    def _validate_jwt_secret(cls, value: str) -> str:
+        if len(value) < 16:
+            raise ValueError(
+                "JWT_SECRET must be at least 16 characters. Generate one with:\n"
+                '  python -c "import secrets; print(secrets.token_urlsafe(32))"'
+            )
+        return value
+
     @field_validator("master_key")
     @classmethod
     def _validate_master_key(cls, value: str) -> str:
