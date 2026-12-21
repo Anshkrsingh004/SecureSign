@@ -147,4 +147,7 @@ class DocumentDetailResponse(BaseModel):
     key_id: str
     signer_id: str
     signed_at: datetime
-    audit_trail: list[AuditEntry]
+    audit_trail: list[AuditEntry] = Field(
+        description="A page of audit entries (see audit_total for the full count)."
+    )
+    audit_total: int = Field(description="Total audit entries for this document.")

@@ -50,6 +50,18 @@ def client():
 
 
 @pytest.fixture
+def db_session():
+    """A raw DB session for tests that need to set up rows directly."""
+    from app.database import SessionLocal
+
+    session = SessionLocal()
+    try:
+        yield session
+    finally:
+        session.close()
+
+
+@pytest.fixture
 def register_user(client):
     """Factory: register an account and return a bearer access token for it.
 

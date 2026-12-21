@@ -66,6 +66,8 @@
       display: grid; place-items: center; color: var(--text);
     }
     .nav-right { display: flex; align-items: center; gap: 8px; }
+    .who { font-size: 13px; color: var(--muted); margin-right: 2px; }
+    .who b { color: var(--text); font-weight: 500; }
     .ghost {
       display: inline-flex; align-items: center; gap: 7px; text-decoration: none;
       color: var(--muted); font-size: 13px; font-weight: 500;
@@ -110,14 +112,16 @@
       background: var(--card); border: 1px solid var(--border);
       border-radius: var(--radius); padding: 22px;
     }
+    .card.span { grid-column: 1 / -1; }
     .card-head { display: flex; align-items: center; gap: 12px; margin-bottom: 2px; }
     .card-head .ic { color: var(--muted); }
     .card-head h2 { margin: 0; font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
     .card-head .idx { margin-left: auto; font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; }
     .hint { color: var(--muted); font-size: 13px; margin: 8px 0 18px; }
+    .locked { opacity: .55; pointer-events: none; }
 
     label { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); margin: 14px 0 6px; }
-    input[type=text], select, input[type=file] {
+    input[type=text], input[type=email], input[type=password], select, input[type=file] {
       width: 100%; padding: 10px 12px; font-family: inherit; font-size: 14px;
       color: var(--text); background: var(--inset);
       border: 1px solid var(--border); border-radius: var(--radius-sm);
@@ -140,6 +144,7 @@
       border: 1px solid transparent; border-radius: var(--radius-sm);
       transition: opacity .15s ease;
     }
+    button.action.secondary { background: transparent; color: var(--text); border-color: var(--border-strong); }
     button.action:hover { opacity: .88; }
     button.action:disabled { opacity: .5; cursor: progress; }
 
@@ -169,8 +174,9 @@
       font-size: 11.5px; line-height: 1.5; margin: 12px 0 0; max-height: 210px;
       font-family: var(--mono);
     }
+    .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
     .copy {
-      margin-top: 10px; padding: 6px 11px; font-family: inherit; font-size: 12px; font-weight: 500;
+      padding: 6px 11px; font-family: inherit; font-size: 12px; font-weight: 500;
       color: var(--muted); background: transparent;
       border: 1px solid var(--border); border-radius: 6px; cursor: pointer;
     }
@@ -187,12 +193,37 @@
     .badge.warn { color: var(--warn); }
     .badge.neutral { color: var(--muted); }
 
+    /* Key list */
+    .keylist { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+    .key-row {
+      display: flex; align-items: center; gap: 12px; padding: 11px 12px;
+      background: var(--inset); border: 1px solid var(--border); border-radius: var(--radius-sm);
+    }
+    .key-row .kid { font-family: var(--mono); font-size: 12.5px; }
+    .key-row .meta { color: var(--faint); font-size: 12px; }
+    .key-row .spacer { margin-left: auto; }
+    .pill {
+      font-size: 11px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 999px; border: 1px solid var(--border-strong);
+    }
+    .pill.active { color: var(--ok); }
+    .pill.revoked { color: var(--bad); }
+    .linkbtn {
+      font-family: inherit; font-size: 12px; font-weight: 500; color: var(--muted);
+      background: transparent; border: 1px solid var(--border); border-radius: 6px;
+      padding: 5px 10px; cursor: pointer;
+    }
+    .linkbtn:hover { color: var(--text); border-color: var(--border-strong); }
+    .empty { color: var(--faint); font-size: 13px; padding: 10px 0; }
+
     table { width: 100%; border-collapse: collapse; margin-top: 14px; font-size: 12.5px; }
     th, td { text-align: left; padding: 8px 8px; border-bottom: 1px solid var(--border); }
     th { color: var(--faint); font-weight: 500; }
     td.rc { font-weight: 600; }
+    .pager { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 12.5px; color: var(--muted); }
 
     .err { color: var(--bad); font-size: 13px; margin-top: 12px; min-height: 0; }
+    .ok-msg { color: var(--ok); font-size: 13px; margin-top: 12px; }
     footer {
       max-width: 1080px; margin: 0 auto; padding: 0 24px 48px;
       color: var(--faint); font-size: 12.5px; border-top: 1px solid var(--border);
@@ -209,6 +240,8 @@
       SecureSign
     </div>
     <div class="nav-right">
+      <span class="who" id="who" style="display:none">signed in as <b id="who-email"></b></span>
+      <button class="ghost" id="btn-signout" style="display:none">Sign out</button>
       <a class="ghost" href="/docs">API docs</a>
       <button class="icon-btn" id="theme-toggle" aria-label="Toggle theme"></button>
     </div>
@@ -225,77 +258,100 @@
   </section>
 
   <div class="note">
-    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>
-    <span>Demo build: callers are not authenticated and <code>signer_id</code> is an unverified label. Suitable for a controlled demo, not public production use.</span>
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"/></svg>
+    <span>Create an account to generate keys and sign. You can only sign with keys you own, and the signer identity comes from your account. Verifying a signature is open to everyone.</span>
   </div>
 
   <main>
-    <!-- 1. Generate key -->
-    <section class="card">
+    <!-- 0. Account -->
+    <section class="card span">
+      <div class="card-head">
+        <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg></span>
+        <h2>Account</h2>
+        <span class="idx">00</span>
+      </div>
+
+      <div id="auth-out">
+        <p class="hint">Sign in, or create an account, to generate keys and sign documents.</p>
+        <div class="row">
+          <div>
+            <label for="auth-email">Email</label>
+            <input type="email" id="auth-email" placeholder="you@example.com" autocomplete="username" />
+          </div>
+          <div>
+            <label for="auth-pass">Password</label>
+            <input type="password" id="auth-pass" placeholder="at least 8 characters" autocomplete="current-password" />
+          </div>
+        </div>
+        <div class="row">
+          <button class="action" id="btn-login">Sign in</button>
+          <button class="action secondary" id="btn-register">Create account</button>
+        </div>
+        <div class="err" id="auth-err"></div>
+      </div>
+
+      <div id="auth-in" style="display:none">
+        <p class="hint">Signed in as <b id="in-email" class="mono"></b>. Your keys and documents are private to this account.</p>
+      </div>
+    </section>
+
+    <!-- 1. Your keys -->
+    <section class="card" id="card-keys">
       <div class="card-head">
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"/><circle cx="16.5" cy="7.5" r=".5" fill="currentColor"/></svg></span>
-        <h2>Generate a key</h2>
+        <h2>Your keys</h2>
         <span class="idx">01</span>
       </div>
-      <p class="hint">Create a signing keypair. The private key is encrypted at rest and never leaves the server.</p>
+      <p class="hint">Generate a signing keypair, then revoke or rotate it. Private keys are encrypted at rest and never leave the server.</p>
       <label for="algo">Algorithm</label>
-      <select id="algo">
-        <option value="ECDSA-P256">ECDSA P-256 (recommended)</option>
-        <option value="RSA-3072">RSA-3072 (RSA-PSS)</option>
-      </select>
-      <button class="action" id="btn-key">Generate keypair</button>
-      <div class="result" id="key-result">
-        <div class="kv">
-          <div><b>key_id</b><span class="mono" id="key-id"></span></div>
-          <div><b>algorithm</b><span id="key-algo"></span></div>
-        </div>
-        <button class="copy" data-copy="key-id">Copy key_id</button>
-        <pre id="key-pem"></pre>
+      <div class="row">
+        <select id="algo">
+          <option value="ECDSA-P256">ECDSA P-256 (recommended)</option>
+          <option value="RSA-3072">RSA-3072 (RSA-PSS)</option>
+        </select>
+        <button class="action" id="btn-key" style="margin-top:0">Generate a key</button>
       </div>
+      <div class="keylist" id="keylist"></div>
       <div class="err" id="key-err"></div>
     </section>
 
     <!-- 2. Sign -->
-    <section class="card">
+    <section class="card" id="card-sign">
       <div class="card-head">
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.376 3.622a1 1 0 0 1 3.002 3.002L7.368 18.635a2 2 0 0 1-.855.506l-2.872.838a.5.5 0 0 1-.62-.62l.838-2.872a2 2 0 0 1 .506-.854z"/></svg></span>
         <h2>Sign a document</h2>
         <span class="idx">02</span>
       </div>
-      <p class="hint">Upload any file to sign it with a key. The file itself is not stored.</p>
+      <p class="hint">Upload any file to sign it with one of your keys. The file itself is not stored.</p>
       <label for="sign-file">Document</label>
       <input type="file" id="sign-file" />
-      <div class="row">
-        <div>
-          <label for="sign-key">key_id</label>
-          <input type="text" id="sign-key" class="mono" placeholder="generate a key first" />
-        </div>
-        <div>
-          <label for="sign-signer">signer_id (optional)</label>
-          <input type="text" id="sign-signer" placeholder="anonymous" />
-        </div>
-      </div>
+      <label for="sign-key">key_id</label>
+      <input type="text" id="sign-key" class="mono" placeholder="select or generate a key above" />
       <button class="action" id="btn-sign">Sign document</button>
       <div class="result" id="sign-result">
         <div class="kv">
           <div><b>doc_id</b><span class="mono" id="sign-doc"></span></div>
           <div><b>sha256</b><span class="mono" id="sign-hash"></span></div>
           <div><b>algorithm</b><span id="sign-algo"></span></div>
+          <div><b>envelope</b><span id="sign-ver"></span></div>
         </div>
-        <button class="copy" data-copy="sign-doc">Copy doc_id</button>
+        <div class="btnrow">
+          <button class="copy" data-copy="sign-doc">Copy doc_id</button>
+          <button class="copy" id="btn-bundle">Download verification bundle</button>
+        </div>
         <pre id="sign-sig"></pre>
       </div>
       <div class="err" id="sign-err"></div>
     </section>
 
     <!-- 3. Verify -->
-    <section class="card">
+    <section class="card" id="card-verify">
       <div class="card-head">
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></svg></span>
         <h2>Verify a document</h2>
         <span class="idx">03</span>
       </div>
-      <p class="hint">Re-upload a file to check it against a stored signature. Tamper with it first to watch it fail.</p>
+      <p class="hint">Re-upload a file to check it against a signature. Tamper with it first to watch it fail. No account needed.</p>
       <label>Mode</label>
       <div class="seg">
         <label><input type="radio" name="vmode" value="doc" checked /><span>By doc_id</span></label>
@@ -312,6 +368,19 @@
         <input type="text" id="verify-key" class="mono" />
         <label for="verify-sig">signature (base64)</label>
         <input type="text" id="verify-sig" class="mono" />
+        <div class="row">
+          <div>
+            <label for="verify-ver">envelope version</label>
+            <select id="verify-ver">
+              <option value="v2">v2 (current)</option>
+              <option value="v1">v1 (legacy)</option>
+            </select>
+          </div>
+          <div>
+            <label for="verify-bound">bound doc_id (v2)</label>
+            <input type="text" id="verify-bound" class="mono" placeholder="doc_id signed in the envelope" />
+          </div>
+        </div>
       </div>
       <button class="action" id="btn-verify">Verify</button>
       <div class="result" id="verify-result">
@@ -320,6 +389,7 @@
           <div><b>integrity_status</b><span id="v-status"></span></div>
           <div><b>signature_valid</b><span id="v-sigvalid"></span></div>
           <div><b>hash_match</b><span id="v-hashmatch"></span></div>
+          <div><b>key_status</b><span id="v-keystatus"></span></div>
           <div><b>reason</b><span id="v-reason"></span></div>
         </div>
       </div>
@@ -327,13 +397,13 @@
     </section>
 
     <!-- 4. Document detail -->
-    <section class="card">
+    <section class="card" id="card-detail">
       <div class="card-head">
         <span class="ic"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></span>
         <h2>Document &amp; audit trail</h2>
         <span class="idx">04</span>
       </div>
-      <p class="hint">Look up a document's metadata, signature, and the full history of sign/verify events.</p>
+      <p class="hint">Look up one of your documents and page through its full history of sign/verify events.</p>
       <label for="detail-doc">doc_id</label>
       <input type="text" id="detail-doc" class="mono" placeholder="sign a document first" />
       <button class="action" id="btn-detail">Look up</button>
@@ -345,6 +415,11 @@
           <div><b>signed_at</b><span id="d-signed"></span></div>
         </div>
         <table id="d-audit"><thead><tr><th>type</th><th>result</th><th>actor</th><th>when</th></tr></thead><tbody></tbody></table>
+        <div class="pager">
+          <button class="linkbtn" id="audit-prev">Prev</button>
+          <span id="audit-range"></span>
+          <button class="linkbtn" id="audit-next">Next</button>
+        </div>
       </div>
       <div class="err" id="detail-err"></div>
     </section>
@@ -355,16 +430,13 @@
   <script>
     const $ = (id) => document.getElementById(id);
 
-    // Theme toggle (dark by default, like a clean monochrome console).
+    // ---- Theme (dark by default) ----
     const root = document.documentElement;
     const SUN = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
     const MOON = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
     const savedTheme = localStorage.getItem("ss-theme");
     if (savedTheme) root.dataset.theme = savedTheme;
-    function paintTheme() {
-      const isLight = root.dataset.theme === "light";
-      $("theme-toggle").innerHTML = isLight ? MOON : SUN;
-    }
+    function paintTheme() { $("theme-toggle").innerHTML = root.dataset.theme === "light" ? MOON : SUN; }
     $("theme-toggle").addEventListener("click", () => {
       root.dataset.theme = root.dataset.theme === "light" ? "dark" : "light";
       localStorage.setItem("ss-theme", root.dataset.theme);
@@ -372,8 +444,17 @@
     });
     paintTheme();
 
-    async function api(path, opts) {
-      const res = await fetch(path, opts);
+    // ---- Auth state ----
+    let token = localStorage.getItem("ss-token") || null;
+    let email = localStorage.getItem("ss-email") || null;
+    const authed = () => !!token;
+
+    // ---- Fetch helper (attaches bearer token) ----
+    async function api(path, opts = {}, auth = true) {
+      const headers = Object.assign({}, opts.headers || {});
+      if (auth && token) headers["Authorization"] = "Bearer " + token;
+      const res = await fetch(path, Object.assign({}, opts, { headers }));
+      if (res.status === 401 && auth) { signOut(); }
       const ct = res.headers.get("content-type") || "";
       const body = ct.includes("application/json") ? await res.json() : await res.text();
       return { ok: res.ok, status: res.status, body };
@@ -386,59 +467,186 @@
       return typeof body === "string" ? body : JSON.stringify(body);
     }
     const fmtTime = (s) => { try { return new Date(s).toLocaleString(); } catch { return s; } };
+    async function withBusy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
 
-    document.querySelectorAll(".copy").forEach((b) => {
-      b.addEventListener("click", () => {
-        navigator.clipboard.writeText($(b.dataset.copy).textContent).then(() => {
-          const old = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = old), 1200);
-        });
+    // ---- Auth UI ----
+    function setAuthUI() {
+      const inApp = authed();
+      $("auth-out").style.display = inApp ? "none" : "block";
+      $("auth-in").style.display = inApp ? "block" : "none";
+      $("who").style.display = inApp ? "inline" : "none";
+      $("btn-signout").style.display = inApp ? "inline-flex" : "none";
+      $("who-email").textContent = email || "";
+      $("in-email").textContent = email || "";
+      // Lock the create/sign cards when signed out (verify stays open).
+      $("card-keys").classList.toggle("locked", !inApp);
+      $("card-sign").classList.toggle("locked", !inApp);
+      $("card-detail").classList.toggle("locked", !inApp);
+      if (inApp) loadKeys(); else $("keylist").innerHTML = "";
+    }
+
+    function signOut() {
+      token = null; email = null;
+      localStorage.removeItem("ss-token"); localStorage.removeItem("ss-email");
+      setAuthUI();
+    }
+    $("btn-signout").addEventListener("click", signOut);
+
+    async function doLogin(e, p) {
+      const body = new URLSearchParams({ username: e, password: p });
+      const res = await fetch("/auth/token", {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body,
       });
+      if (!res.ok) { const b = await res.json().catch(() => ({})); throw new Error(detailOf(b) || "Login failed"); }
+      const data = await res.json();
+      token = data.access_token;
+      email = e;
+      localStorage.setItem("ss-token", token);
+      localStorage.setItem("ss-email", email);
+      setAuthUI();
+    }
+
+    $("btn-login").addEventListener("click", () => withBusy($("btn-login"), async () => {
+      setErr("auth-err");
+      const e = $("auth-email").value.trim(), p = $("auth-pass").value;
+      if (!e || !p) return setErr("auth-err", "Enter an email and password.");
+      try { await doLogin(e, p); } catch (err) { setErr("auth-err", err.message); }
+    }));
+
+    $("btn-register").addEventListener("click", () => withBusy($("btn-register"), async () => {
+      setErr("auth-err");
+      const e = $("auth-email").value.trim(), p = $("auth-pass").value;
+      if (!e || !p) return setErr("auth-err", "Enter an email and password.");
+      const r = await api("/auth/register", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: e, password: p }),
+      }, false);
+      if (!r.ok) return setErr("auth-err", "Error " + r.status + ": " + detailOf(r.body));
+      try { await doLogin(e, p); } catch (err) { setErr("auth-err", err.message); }
+    }));
+
+    // ---- Keys ----
+    async function loadKeys() {
+      const r = await api("/keys");
+      if (!r.ok) return;
+      const list = $("keylist");
+      list.innerHTML = "";
+      if (!r.body.length) { list.innerHTML = '<div class="empty">No keys yet — generate one above.</div>'; return; }
+      r.body.forEach((k) => {
+        const row = document.createElement("div");
+        row.className = "key-row";
+        const revoked = k.status === "revoked";
+        row.innerHTML =
+          '<span class="pill ' + (revoked ? "revoked" : "active") + '">' + k.status + "</span>" +
+          '<span><span class="kid">' + k.key_id + "</span>" +
+          '<br><span class="meta">' + k.algorithm + " · " + fmtTime(k.created_at) + "</span></span>" +
+          '<span class="spacer"></span>';
+        const use = document.createElement("button");
+        use.className = "linkbtn"; use.textContent = "Use";
+        use.onclick = () => { $("sign-key").value = k.key_id; $("verify-key").value = k.key_id; };
+        row.appendChild(use);
+        if (!revoked) {
+          const rot = document.createElement("button");
+          rot.className = "linkbtn"; rot.textContent = "Rotate";
+          rot.onclick = () => rotateKey(k.key_id);
+          const rev = document.createElement("button");
+          rev.className = "linkbtn"; rev.textContent = "Revoke";
+          rev.onclick = () => revokeKey(k.key_id);
+          row.appendChild(rot); row.appendChild(rev);
+        }
+        list.appendChild(row);
+      });
+    }
+
+    $("btn-key").addEventListener("click", () => withBusy($("btn-key"), async () => {
+      setErr("key-err");
+      if (!authed()) return setErr("key-err", "Sign in first.");
+      const r = await api("/keys", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ algorithm: $("algo").value }),
+      });
+      if (!r.ok) return setErr("key-err", "Error " + r.status + ": " + detailOf(r.body));
+      $("sign-key").value = r.body.key_id;
+      $("verify-key").value = r.body.key_id;
+      await loadKeys();
+    }));
+
+    async function revokeKey(id) {
+      setErr("key-err");
+      const r = await api("/keys/" + encodeURIComponent(id) + "/revoke", { method: "POST" });
+      if (!r.ok) return setErr("key-err", "Error " + r.status + ": " + detailOf(r.body));
+      await loadKeys();
+    }
+    async function rotateKey(id) {
+      setErr("key-err");
+      const r = await api("/keys/" + encodeURIComponent(id) + "/rotate", { method: "POST" });
+      if (!r.ok) return setErr("key-err", "Error " + r.status + ": " + detailOf(r.body));
+      $("sign-key").value = r.body.key_id;  // point signing at the successor
+      $("verify-key").value = r.body.key_id;
+      await loadKeys();
+    }
+
+    // ---- Sign ----
+    let lastSigned = null;
+    $("btn-sign").addEventListener("click", () => withBusy($("btn-sign"), async () => {
+      setErr("sign-err");
+      if (!authed()) return setErr("sign-err", "Sign in first.");
+      const f = $("sign-file").files[0];
+      if (!f) return setErr("sign-err", "Choose a file to sign.");
+      if (!$("sign-key").value.trim()) return setErr("sign-err", "Provide a key_id (generate or select a key above).");
+      const fd = new FormData();
+      fd.append("file", f);
+      fd.append("key_id", $("sign-key").value.trim());
+      const r = await api("/documents/sign", { method: "POST", body: fd });
+      if (!r.ok) return setErr("sign-err", "Error " + r.status + ": " + detailOf(r.body));
+      lastSigned = r.body;
+      $("sign-doc").textContent = r.body.doc_id;
+      $("sign-hash").textContent = r.body.sha256_hash;
+      $("sign-algo").textContent = r.body.algorithm;
+      $("sign-ver").textContent = r.body.signature_version;
+      $("sign-sig").textContent = r.body.signature;
+      show("sign-result");
+      // Prefill verify + detail.
+      $("verify-doc").value = r.body.doc_id;
+      $("verify-sig").value = r.body.signature;
+      $("verify-bound").value = r.body.doc_id;
+      $("verify-ver").value = r.body.signature_version;
+      $("detail-doc").value = r.body.doc_id;
+    }));
+
+    // Download a self-contained JSON bundle for offline verification.
+    $("btn-bundle").addEventListener("click", async () => {
+      if (!lastSigned) return;
+      const pk = await api("/keys/" + encodeURIComponent(lastSigned.key_id) + "/public", {}, false);
+      const bundle = {
+        secure_sign_bundle: "1",
+        algorithm: lastSigned.algorithm,
+        key_id: lastSigned.key_id,
+        doc_id: lastSigned.doc_id,
+        signature_version: lastSigned.signature_version,
+        sha256_hash: lastSigned.sha256_hash,
+        signature: lastSigned.signature,
+        public_key: pk.ok ? pk.body.public_key : null,
+        envelope: "payload = b'SecureSign:' + version | algorithm | key_id | [doc_id if v2] | sha256(document), NUL-separated; then standard verify for the algorithm.",
+      };
+      const blob = new Blob([JSON.stringify(bundle, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "securesign-" + lastSigned.doc_id + ".json";
+      a.click();
+      URL.revokeObjectURL(a.href);
     });
 
-    document.querySelectorAll('input[name=vmode]').forEach((r) => {
-      r.addEventListener("change", () => {
+    // ---- Verify ----
+    document.querySelectorAll('input[name=vmode]').forEach((rad) => {
+      rad.addEventListener("change", () => {
         const sig = document.querySelector('input[name=vmode]:checked').value === "sig";
         $("vmode-sig").style.display = sig ? "block" : "none";
         $("vmode-doc").style.display = sig ? "none" : "block";
       });
     });
-
-    async function withBusy(btn, fn) { btn.disabled = true; try { await fn(); } finally { btn.disabled = false; } }
-
-    $("btn-key").addEventListener("click", () => withBusy($("btn-key"), async () => {
-      setErr("key-err");
-      const r = await api("/keys", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ algorithm: $("algo").value }) });
-      if (!r.ok) return setErr("key-err", "Error " + r.status + ": " + detailOf(r.body));
-      $("key-id").textContent = r.body.key_id;
-      $("key-algo").textContent = r.body.algorithm;
-      $("key-pem").textContent = r.body.public_key;
-      show("key-result");
-      $("sign-key").value = r.body.key_id;
-      $("verify-key").value = r.body.key_id;
-    }));
-
-    $("btn-sign").addEventListener("click", () => withBusy($("btn-sign"), async () => {
-      setErr("sign-err");
-      const f = $("sign-file").files[0];
-      if (!f) return setErr("sign-err", "Choose a file to sign.");
-      if (!$("sign-key").value.trim()) return setErr("sign-err", "Provide a key_id (generate a key in step 1).");
-      const fd = new FormData();
-      fd.append("file", f);
-      fd.append("key_id", $("sign-key").value.trim());
-      const signer = $("sign-signer").value.trim();
-      if (signer) fd.append("signer_id", signer);
-      const r = await api("/documents/sign", { method: "POST", body: fd });
-      if (!r.ok) return setErr("sign-err", "Error " + r.status + ": " + detailOf(r.body));
-      $("sign-doc").textContent = r.body.doc_id;
-      $("sign-hash").textContent = r.body.sha256_hash;
-      $("sign-algo").textContent = r.body.algorithm;
-      $("sign-sig").textContent = r.body.signature;
-      show("sign-result");
-      $("verify-doc").value = r.body.doc_id;
-      $("verify-sig").value = r.body.signature;
-      $("detail-doc").value = r.body.doc_id;
-    }));
-
     const BADGE = {
       VALID: ["ok", "✓ VALID"],
       TAMPERED: ["bad", "✗ TAMPERED"],
@@ -460,24 +668,30 @@
           return setErr("verify-err", "Provide both key_id and signature.");
         fd.append("key_id", $("verify-key").value.trim());
         fd.append("signature", $("verify-sig").value.trim());
+        fd.append("signature_version", $("verify-ver").value);
+        if ($("verify-bound").value.trim()) fd.append("bound_doc_id", $("verify-bound").value.trim());
       }
-      const r = await api("/documents/verify", { method: "POST", body: fd });
+      // Verification is public — no auth header needed.
+      const r = await api("/documents/verify", { method: "POST", body: fd }, false);
       if (!r.ok) return setErr("verify-err", "Error " + r.status + ": " + detailOf(r.body));
       const [cls, text] = BADGE[r.body.integrity_status] || ["neutral", r.body.integrity_status];
       $("verify-badge").innerHTML = '<span class="badge ' + cls + '">' + text + "</span>";
       $("v-status").textContent = r.body.integrity_status;
       $("v-sigvalid").textContent = r.body.signature_valid;
       $("v-hashmatch").textContent = r.body.hash_match === null ? "n/a (no stored hash)" : r.body.hash_match;
+      $("v-keystatus").textContent = r.body.key_status || "—";
       $("v-reason").textContent = r.body.reason;
       show("verify-result");
     }));
 
-    $("btn-detail").addEventListener("click", () => withBusy($("btn-detail"), async () => {
-      setErr("detail-err");
-      const id = $("detail-doc").value.trim();
-      if (!id) return setErr("detail-err", "Provide a doc_id.");
-      const r = await api("/documents/" + encodeURIComponent(id));
-      if (!r.ok) return setErr("detail-err", "Error " + r.status + ": " + detailOf(r.body));
+    // ---- Document detail + audit pagination ----
+    const AUDIT_PAGE = 10;
+    let auditOffset = 0, auditTotal = 0, detailDocId = null;
+    async function loadDetail() {
+      const r = await api("/documents/" + encodeURIComponent(detailDocId) +
+        "?audit_limit=" + AUDIT_PAGE + "&audit_offset=" + auditOffset);
+      if (!r.ok) { setErr("detail-err", "Error " + r.status + ": " + detailOf(r.body)); return; }
+      auditTotal = r.body.audit_total;
       $("d-file").textContent = r.body.filename;
       $("d-signer").textContent = r.body.signer_id;
       $("d-algo").textContent = r.body.algorithm;
@@ -494,8 +708,33 @@
           "<td>" + fmtTime(e.timestamp) + "</td>";
         tbody.appendChild(tr);
       });
+      const from = auditTotal ? auditOffset + 1 : 0;
+      const to = Math.min(auditOffset + AUDIT_PAGE, auditTotal);
+      $("audit-range").textContent = from + "–" + to + " of " + auditTotal;
+      $("audit-prev").disabled = auditOffset === 0;
+      $("audit-next").disabled = to >= auditTotal;
       show("detail-result");
+    }
+    $("btn-detail").addEventListener("click", () => withBusy($("btn-detail"), async () => {
+      setErr("detail-err");
+      if (!authed()) return setErr("detail-err", "Sign in first.");
+      detailDocId = $("detail-doc").value.trim();
+      if (!detailDocId) return setErr("detail-err", "Provide a doc_id.");
+      auditOffset = 0;
+      await loadDetail();
     }));
+    $("audit-prev").addEventListener("click", () => { auditOffset = Math.max(0, auditOffset - AUDIT_PAGE); loadDetail(); });
+    $("audit-next").addEventListener("click", () => { auditOffset += AUDIT_PAGE; loadDetail(); });
+
+    document.querySelectorAll(".copy[data-copy]").forEach((b) => {
+      b.addEventListener("click", () => {
+        navigator.clipboard.writeText($(b.dataset.copy).textContent).then(() => {
+          const old = b.textContent; b.textContent = "Copied"; setTimeout(() => (b.textContent = old), 1200);
+        });
+      });
+    });
+
+    setAuthUI();
   </script>
 </body>
 </html>

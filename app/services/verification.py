@@ -63,12 +63,21 @@ def verify_document(
     doc_id: str | None = None,
     key_id: str | None = None,
     signature: str | None = None,
+    signature_version: str = "v1",
+    bound_doc_id: str | None = None,
 ) -> VerifyResponse:
-    """Dispatch to stored- or supplied-signature verification."""
+    """Dispatch to stored- or supplied-signature verification.
+
+    In supplied mode the caller states the envelope ``signature_version`` (and,
+    for v2, the ``bound_doc_id`` that was signed). Stored mode reads both from
+    the persisted document, so old v1 signatures keep verifying unchanged.
+    """
     if doc_id is not None:
         return _verify_stored(db, file_bytes, doc_id)
     if key_id is not None and signature is not None:
-        return _verify_supplied(db, file_bytes, key_id, signature)
+        return _verify_supplied(
+            db, file_bytes, key_id, signature, signature_version, bound_doc_id
+        )
     raise VerificationError(
         422, "Provide either 'doc_id', or both 'key_id' and 'signature'."
     )
@@ -104,7 +113,14 @@ def _verify_stored(db: Session, file_bytes: bytes, doc_id: str) -> VerifyRespons
     algorithm = Algorithm(key.algorithm)
     digest = crypto.sha256_digest(file_bytes)
     hash_match = digest.hex() == document.sha256_hash
-    payload = crypto.build_signing_payload(algorithm, document.key_id, digest)
+    # Rebuild the exact envelope that was signed, per the stored version.
+    payload = crypto.build_signing_payload(
+        algorithm,
+        document.key_id,
+        digest,
+        version=document.signature_version,
+        doc_id=document.doc_id,
+    )
     signature_valid = crypto.verify_payload(
         key.public_key.encode("ascii"), payload, document.signature, algorithm
     )
@@ -123,7 +139,12 @@ def _verify_stored(db: Session, file_bytes: bytes, doc_id: str) -> VerifyRespons
 
 
 def _verify_supplied(
-    db: Session, file_bytes: bytes, key_id: str, signature: str
+    db: Session,
+    file_bytes: bytes,
+    key_id: str,
+    signature: str,
+    signature_version: str,
+    bound_doc_id: str | None,
 ) -> VerifyResponse:
     key = db.get(Key, key_id)
     if key is None:
@@ -140,7 +161,13 @@ def _verify_supplied(
 
     algorithm = Algorithm(key.algorithm)
     digest = crypto.sha256_digest(file_bytes)
-    payload = crypto.build_signing_payload(algorithm, key_id, digest)
+    try:
+        payload = crypto.build_signing_payload(
+            algorithm, key_id, digest, version=signature_version, doc_id=bound_doc_id
+        )
+    except ValueError as exc:
+        # e.g. unsupported version, or v2 without bound_doc_id.
+        raise VerificationError(422, str(exc)) from exc
     signature_valid = crypto.verify_payload(
         key.public_key.encode("ascii"), payload, signature, algorithm
     )

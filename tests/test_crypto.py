@@ -129,6 +129,43 @@ def test_envelope_is_canonical_and_stable():
 
 
 # --------------------------------------------------------------------------- #
+# Envelope v2 (binds doc_id)
+# --------------------------------------------------------------------------- #
+def test_v2_envelope_binds_doc_id():
+    digest = crypto.sha256_digest(b"doc")
+    payload = crypto.build_signing_payload(
+        Algorithm.ECDSA_P256, "key-1", digest, version="v2", doc_id="doc-123"
+    )
+    assert payload.startswith(b"SecureSign:v2\x00ECDSA-P256\x00key-1\x00doc-123\x00")
+    assert payload.endswith(digest)
+
+
+def test_v2_requires_doc_id():
+    digest = crypto.sha256_digest(b"doc")
+    with pytest.raises(ValueError, match="doc_id"):
+        crypto.build_signing_payload(Algorithm.ECDSA_P256, "key-1", digest, version="v2")
+
+
+def test_unsupported_envelope_version_rejected():
+    digest = crypto.sha256_digest(b"doc")
+    with pytest.raises(ValueError, match="version"):
+        crypto.build_signing_payload(Algorithm.ECDSA_P256, "key-1", digest, version="v9")
+
+
+def test_v2_differs_from_v1_for_same_document():
+    """Binding a different doc_id yields a different payload (and signature)."""
+    digest = crypto.sha256_digest(b"doc")
+    v1 = crypto.build_signing_payload(Algorithm.ECDSA_P256, "key-1", digest)
+    v2a = crypto.build_signing_payload(
+        Algorithm.ECDSA_P256, "key-1", digest, version="v2", doc_id="doc-a"
+    )
+    v2b = crypto.build_signing_payload(
+        Algorithm.ECDSA_P256, "key-1", digest, version="v2", doc_id="doc-b"
+    )
+    assert v1 != v2a != v2b and v2a != v2b
+
+
+# --------------------------------------------------------------------------- #
 # Private-key encryption at rest (Fernet)
 # --------------------------------------------------------------------------- #
 def test_encrypt_decrypt_roundtrip():

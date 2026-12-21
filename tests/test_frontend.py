@@ -13,6 +13,10 @@ def test_root_serves_html_ui(client):
     assert "Generate a key" in body
     assert "Sign a document" in body
     assert "Verify a document" in body
+    # Auth affordances (Phase 1/5): account sign-in and sign-out.
+    assert "Account" in body
+    assert "Sign in" in body
+    assert "Sign out" in body
 
 
 def test_info_endpoint(client):

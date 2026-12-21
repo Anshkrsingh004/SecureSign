@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+
 from sqlalchemy.orm import Session
 
 from app import crypto
@@ -81,23 +83,29 @@ def sign_document(
     algorithm = Algorithm(key.algorithm)
     digest = crypto.sha256_digest(file_bytes)
 
+    # Generate the doc_id up front so it can be bound into the v2 envelope.
+    doc_id = uuid.uuid4().hex
+
     private_pem = crypto.decrypt_private_key(
         key.encrypted_private_key, get_settings().master_key_bytes
     )
-    payload = crypto.build_signing_payload(algorithm, key_id, digest)
+    payload = crypto.build_signing_payload(
+        algorithm, key_id, digest, version=crypto.CURRENT_ENVELOPE_VERSION, doc_id=doc_id
+    )
     signature = crypto.sign_payload(private_pem, payload, algorithm)
     # private_pem is a local and goes out of scope on return; never persisted/logged.
 
     document = Document(
+        doc_id=doc_id,
         filename=filename,
         sha256_hash=digest.hex(),
         signature=signature,
-        signature_version=crypto.ENVELOPE_VERSION,
+        signature_version=crypto.CURRENT_ENVELOPE_VERSION,
         signer_id=signer_id,
         key_id=key_id,
     )
     db.add(document)
-    db.flush()  # populate document.doc_id before we reference it in the audit row
+    db.flush()
 
     record_audit(
         db,

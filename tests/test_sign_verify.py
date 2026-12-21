@@ -35,7 +35,7 @@ def test_sign_then_verify_valid(auth_client, algorithm):
     doc = resp.json()
     assert doc["algorithm"] == algorithm
     assert doc["sha256_hash"] == hashlib.sha256(content).hexdigest()
-    assert doc["signature_version"] == "v1"
+    assert doc["signature_version"] == "v2"
 
     body = _verify(auth_client, content, doc_id=doc["doc_id"]).json()
     assert body["signature_valid"] is True
@@ -70,11 +70,30 @@ def test_verify_supplied_signature_mode(auth_client):
     content = b"payload bytes"
     doc = _sign(auth_client, key_id, content).json()
 
-    body = _verify(auth_client, content, key_id=key_id, signature=doc["signature"]).json()
+    # v2 signatures bind the doc_id, so supplied-mode must pass version + doc_id.
+    body = _verify(
+        auth_client,
+        content,
+        key_id=key_id,
+        signature=doc["signature"],
+        signature_version="v2",
+        bound_doc_id=doc["doc_id"],
+    ).json()
     assert body["signature_valid"] is True
     assert body["hash_match"] is None  # no stored hash in supplied mode
     assert body["integrity_status"] == "VALID"
     assert body["document_id"] is None
+
+
+def test_verify_supplied_v2_requires_bound_doc_id(auth_client):
+    """A v2 supplied-mode verify without the bound doc_id is a 422."""
+    key_id = _make_key(auth_client)
+    content = b"payload bytes"
+    doc = _sign(auth_client, key_id, content).json()
+    resp = _verify(
+        auth_client, content, key_id=key_id, signature=doc["signature"], signature_version="v2"
+    )
+    assert resp.status_code == 422
 
 
 def test_verify_is_public(client, auth_client):
@@ -83,7 +102,14 @@ def test_verify_is_public(client, auth_client):
     content = b"payload bytes"
     doc = _sign(auth_client, key_id, content).json()
     # Use the unauthenticated client in supplied-signature mode.
-    body = _verify(client, content, key_id=key_id, signature=doc["signature"]).json()
+    body = _verify(
+        client,
+        content,
+        key_id=key_id,
+        signature=doc["signature"],
+        signature_version="v2",
+        bound_doc_id=doc["doc_id"],
+    ).json()
     assert body["integrity_status"] == "VALID"
 
 
@@ -93,7 +119,14 @@ def test_verify_wrong_key_is_invalid(auth_client):
     content = b"data"
     doc = _sign(auth_client, key_id, content).json()
 
-    body = _verify(auth_client, content, key_id=other_key, signature=doc["signature"]).json()
+    body = _verify(
+        auth_client,
+        content,
+        key_id=other_key,
+        signature=doc["signature"],
+        signature_version="v2",
+        bound_doc_id=doc["doc_id"],
+    ).json()
     assert body["signature_valid"] is False
     assert body["integrity_status"] == "INVALID_SIGNATURE"
 
@@ -164,3 +197,58 @@ def test_repeated_signing_yields_distinct_documents(auth_client):
     key_id = _make_key(auth_client)
     ids = {_sign(auth_client, key_id, f"doc {i}".encode()).json()["doc_id"] for i in range(5)}
     assert len(ids) == 5
+
+
+def test_v1_stored_document_still_verifies(auth_client, db_session):
+    """Back-compat: a document signed with the old v1 envelope (no doc_id bound)
+    must still verify in stored mode, because verify reads the stored version."""
+    from app import crypto
+    from app.config import get_settings
+    from app.crypto import Algorithm
+    from app.models import Document, Key, User
+
+    user = db_session.query(User).filter_by(email=DEFAULT_EMAIL).one()
+    priv, pub = crypto.generate_keypair(Algorithm.ECDSA_P256)
+    key = Key(
+        public_key=pub.decode("ascii"),
+        encrypted_private_key=crypto.encrypt_private_key(priv, get_settings().master_key_bytes),
+        algorithm="ECDSA-P256",
+        owner_id=user.user_id,
+    )
+    db_session.add(key)
+    db_session.flush()
+
+    content = b"a legacy v1-signed agreement"
+    digest = crypto.sha256_digest(content)
+    # v1 envelope: no doc_id bound.
+    payload = crypto.build_signing_payload(Algorithm.ECDSA_P256, key.key_id, digest)
+    doc = Document(
+        filename="legacy.txt",
+        sha256_hash=digest.hex(),
+        signature=crypto.sign_payload(priv, payload, Algorithm.ECDSA_P256),
+        signature_version="v1",
+        signer_id=user.email,
+        key_id=key.key_id,
+    )
+    db_session.add(doc)
+    db_session.commit()
+
+    body = _verify(auth_client, content, doc_id=doc.doc_id).json()
+    assert body["signature_valid"] is True
+    assert body["integrity_status"] == "VALID"
+
+
+def test_audit_trail_pagination(auth_client):
+    """The detail endpoint paginates the audit trail and reports the total."""
+    key_id = _make_key(auth_client)
+    doc_id = _sign(auth_client, key_id, b"paged").json()["doc_id"]
+    for _ in range(4):
+        _verify(auth_client, b"paged", doc_id=doc_id)  # 4 verify events + 1 sign = 5
+
+    full = auth_client.get(f"/documents/{doc_id}").json()
+    assert full["audit_total"] == 5
+    assert len(full["audit_trail"]) == 5
+
+    page = auth_client.get(f"/documents/{doc_id}?audit_limit=2&audit_offset=0").json()
+    assert page["audit_total"] == 5
+    assert len(page["audit_trail"]) == 2

@@ -45,11 +45,21 @@ class Algorithm(str, Enum):
     RSA_3072 = "RSA-3072"
 
 
-#: Envelope format version. Bump this if the payload layout ever changes.
-ENVELOPE_VERSION = "v1"
+#: Envelope format versions.
+ENVELOPE_V1 = "v1"  # prefix | algorithm | key_id | digest
+ENVELOPE_V2 = "v2"  # prefix | algorithm | key_id | doc_id | digest  (binds doc_id)
 
-#: Prefix string that opens every signing envelope (domain-separation tag).
-_ENVELOPE_PREFIX = b"SecureSign:" + ENVELOPE_VERSION.encode("ascii")
+#: Versions this build understands when verifying.
+SUPPORTED_ENVELOPE_VERSIONS = frozenset({ENVELOPE_V1, ENVELOPE_V2})
+
+#: Version the signing service emits for new signatures.
+CURRENT_ENVELOPE_VERSION = ENVELOPE_V2
+
+#: Backwards-compatible alias (older code referenced the single-version name).
+ENVELOPE_VERSION = ENVELOPE_V1
+
+#: Domain-separation tag that opens every envelope, before the version string.
+_ENVELOPE_PREFIX = b"SecureSign:"
 
 #: RSA-PSS padding, reused for signing and verification so the two are identical.
 _PSS_PADDING = padding.PSS(
@@ -108,26 +118,43 @@ def generate_keypair(algorithm: Algorithm) -> tuple[bytes, bytes]:
 # --------------------------------------------------------------------------- #
 # Signing envelope
 # --------------------------------------------------------------------------- #
-def build_signing_payload(algorithm: Algorithm, key_id: str, digest: bytes) -> bytes:
+def build_signing_payload(
+    algorithm: Algorithm,
+    key_id: str,
+    digest: bytes,
+    *,
+    version: str = ENVELOPE_V1,
+    doc_id: str | None = None,
+) -> bytes:
     """Build the canonical versioned envelope that actually gets signed.
 
-    Layout (NUL-separated, byte-identical in signing and verification)::
+    Layouts (NUL-separated, byte-identical in signing and verification)::
 
-        b"SecureSign:v1" \\x00 <algorithm> \\x00 <key_id> \\x00 <sha256_digest>
+        v1:  b"SecureSign:v1" \\x00 <algorithm> \\x00 <key_id> \\x00 <digest>
+        v2:  b"SecureSign:v2" \\x00 <algorithm> \\x00 <key_id> \\x00 <doc_id> \\x00 <digest>
 
-    Because the document digest is embedded in the payload, any change to the
-    document changes the payload and breaks the signature. The algorithm and
-    key_id are bound in too, giving domain separation and preventing a signature
-    from being reinterpreted under a different key or scheme.
+    Because the document digest is embedded, any change to the document breaks
+    the signature. The algorithm and key_id are bound in too (domain
+    separation). **v2** additionally binds the ``doc_id`` so a signature can't be
+    replayed against a different document record.
+
+    ``version`` defaults to v1 so the primitive stays simple; the signing
+    service opts into v2 explicitly and must pass ``doc_id``.
     """
-    return b"\x00".join(
-        [
-            _ENVELOPE_PREFIX,
-            algorithm.value.encode("ascii"),
-            key_id.encode("utf-8"),
-            digest,
-        ]
-    )
+    if version not in SUPPORTED_ENVELOPE_VERSIONS:
+        raise ValueError(f"Unsupported envelope version: {version!r}")
+
+    parts = [
+        _ENVELOPE_PREFIX + version.encode("ascii"),
+        algorithm.value.encode("ascii"),
+        key_id.encode("utf-8"),
+    ]
+    if version == ENVELOPE_V2:
+        if not doc_id:
+            raise ValueError("doc_id is required for the v2 envelope.")
+        parts.append(doc_id.encode("utf-8"))
+    parts.append(digest)
+    return b"\x00".join(parts)
 
 
 # --------------------------------------------------------------------------- #
