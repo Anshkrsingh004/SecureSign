@@ -72,10 +72,11 @@ def get_db() -> Iterator[Session]:
 
 
 def init_db() -> None:
-    """Create tables if they don't exist.
+    """Create tables if they don't exist (dev/test convenience).
 
     Imports the models module so every table is registered on ``Base.metadata``
-    before ``create_all`` runs. (Migrations via Alembic are future work.)
+    before ``create_all`` runs. Production manages the schema with Alembic
+    (``alembic upgrade head``) instead — see ``migrations/``.
     """
     from app import models  # noqa: F401  (import for side effect: table registration)
 

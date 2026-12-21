@@ -115,7 +115,8 @@ def test_malformed_signature_returns_false():
     payload = crypto.build_signing_payload(
         Algorithm.ECDSA_P256, "key-1", crypto.sha256_digest(b"x")
     )
-    assert crypto.verify_payload(public_pem, payload, "not-base64!!!", Algorithm.ECDSA_P256) is False
+    result = crypto.verify_payload(public_pem, payload, "not-base64!!!", Algorithm.ECDSA_P256)
+    assert result is False
 
 
 def test_envelope_is_canonical_and_stable():

@@ -85,6 +85,7 @@ def generate_keypair(algorithm: Algorithm) -> tuple[bytes, bytes]:
     (unencrypted — the caller is responsible for encrypting it at rest) and the
     public key is a SubjectPublicKeyInfo PEM.
     """
+    private_key: ec.EllipticCurvePrivateKey | rsa.RSAPrivateKey
     if algorithm == Algorithm.ECDSA_P256:
         private_key = ec.generate_private_key(ec.SECP256R1())
     elif algorithm == Algorithm.RSA_3072:
@@ -137,8 +138,12 @@ def sign_payload(private_pem: bytes, payload: bytes, algorithm: Algorithm) -> st
     private_key = serialization.load_pem_private_key(private_pem, password=None)
 
     if algorithm == Algorithm.ECDSA_P256:
+        if not isinstance(private_key, ec.EllipticCurvePrivateKey):
+            raise ValueError("Loaded key is not an ECDSA private key.")
         signature = private_key.sign(payload, ec.ECDSA(hashes.SHA256()))
     elif algorithm == Algorithm.RSA_3072:
+        if not isinstance(private_key, rsa.RSAPrivateKey):
+            raise ValueError("Loaded key is not an RSA private key.")
         signature = private_key.sign(payload, _PSS_PADDING, hashes.SHA256())
     else:  # pragma: no cover - guarded by the Algorithm enum
         raise ValueError(f"Unsupported algorithm: {algorithm!r}")

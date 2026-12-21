@@ -69,6 +69,11 @@ class Settings(BaseSettings):
     rate_limit_sign: int = 60  # sign requests / window / IP
     rate_limit_verify: int = 120  # verify requests / window / IP
 
+    # Create tables on startup with SQLAlchemy create_all. Convenient for local
+    # dev and tests. In production set this False and manage the schema with
+    # `alembic upgrade head` so changes are versioned and reviewable.
+    auto_create_tables: bool = True
+
     @field_validator("jwt_secret")
     @classmethod
     def _validate_jwt_secret(cls, value: str) -> str:

@@ -4,3 +4,5 @@
 
 pytest>=8.0
 httpx>=0.27                   # transport for Starlette's TestClient
+ruff>=0.5                     # linter + import sorter
+mypy>=1.10                    # static type checker

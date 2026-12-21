@@ -9,8 +9,8 @@ from __future__ import annotations
 
 import logging
 import time
-from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
@@ -23,7 +23,6 @@ from app import __version__
 from app.config import get_settings
 from app.database import get_db, init_db
 from app.logging_config import ACCESS_LOGGER, configure_logging
-
 from app.routers import auth, documents, keys
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -47,9 +46,12 @@ anyone can verify a signature independently.
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    configure_logging(get_settings().log_level)
-    # Create tables if they don't yet exist. (Alembic migrations are future work.)
-    init_db()
+    settings = get_settings()
+    configure_logging(settings.log_level)
+    # Dev/test convenience. In production set AUTO_CREATE_TABLES=false and run
+    # `alembic upgrade head` so schema changes are versioned and reviewable.
+    if settings.auto_create_tables:
+        init_db()
     yield
 
 

@@ -12,7 +12,7 @@ store (e.g. verifying a caller-supplied signature), and failed lookups too.
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -25,7 +25,7 @@ def _new_uuid() -> str:
 
 
 def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
+    return datetime.now(UTC)
 
 
 class User(Base):
@@ -40,7 +40,7 @@ class User(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
 
-    keys: Mapped[list["Key"]] = relationship(back_populates="owner")
+    keys: Mapped[list[Key]] = relationship(back_populates="owner")
 
 
 class Key(Base):
@@ -69,8 +69,8 @@ class Key(Base):
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
 
-    owner: Mapped["User"] = relationship(back_populates="keys")
-    documents: Mapped[list["Document"]] = relationship(back_populates="key")
+    owner: Mapped[User] = relationship(back_populates="keys")
+    documents: Mapped[list[Document]] = relationship(back_populates="key")
 
 
 class Document(Base):
@@ -83,14 +83,14 @@ class Document(Base):
     sha256_hash: Mapped[str] = mapped_column(String(64), nullable=False)  # hex
     signature: Mapped[str] = mapped_column(Text, nullable=False)  # base64
     signature_version: Mapped[str] = mapped_column(String(16), nullable=False, default="v1")
-    # Unverified label (no authenticated identity yet — see README security notes).
+    # Set at sign time to the authenticated account's email (see app/routers).
     signer_id: Mapped[str] = mapped_column(String(256), nullable=False, default="anonymous")
     key_id: Mapped[str] = mapped_column(String(32), ForeignKey("keys.key_id"), nullable=False)
     signed_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, nullable=False
     )
 
-    key: Mapped["Key"] = relationship(back_populates="documents")
+    key: Mapped[Key] = relationship(back_populates="documents")
 
 
 class AuditLog(Base):

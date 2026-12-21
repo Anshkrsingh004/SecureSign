@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -72,7 +72,7 @@ def revoke_key(db: Session, key: Key) -> Key:
     if key.status == KeyStatus.REVOKED.value:
         raise KeyAlreadyRevokedError(key.key_id)
     key.status = KeyStatus.REVOKED.value
-    key.revoked_at = datetime.now(timezone.utc)
+    key.revoked_at = datetime.now(UTC)
     db.commit()
     db.refresh(key)
     return key
@@ -100,7 +100,7 @@ def rotate_key(db: Session, key: Key) -> Key:
     db.flush()  # populate successor.key_id before linking the old key to it
 
     key.status = KeyStatus.REVOKED.value
-    key.revoked_at = datetime.now(timezone.utc)
+    key.revoked_at = datetime.now(UTC)
     key.replaced_by_key_id = successor.key_id
 
     db.commit()

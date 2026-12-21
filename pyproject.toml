@@ -11,3 +11,37 @@ filterwarnings = [
     # Forward-looking Starlette notice about its TestClient HTTP backend; not our concern.
     "ignore:Using `httpx` with `starlette.testclient` is deprecated:",
 ]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["migrations/versions", ".venv"]
+
+[tool.ruff.lint]
+# pycodestyle (E/W), pyflakes (F), isort (I), pyupgrade (UP), flake8-bugbear (B).
+select = ["E", "W", "F", "I", "UP", "B"]
+# UP042 (prefer enum.StrEnum): our (str, Enum) classes are deliberate — the
+# crypto Algorithm values are a public, stable wire format; we don't churn them.
+ignore = ["UP042"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency-injection markers are meant to be called in arg defaults;
+# B008 is a false positive for them.
+extend-immutable-calls = [
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Query",
+    "fastapi.Path",
+    "fastapi.Header",
+    "fastapi.Security",
+]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+# Pragmatic, not strict: catch real type errors without drowning in noise.
+check_untyped_defs = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+exclude = ["migrations/", "\\.venv/", "tests/"]

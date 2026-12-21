@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import bcrypt
 import jwt
@@ -63,7 +63,7 @@ def create_access_token(
     expires_minutes: int = 30,
 ) -> str:
     """Create a signed JWT access token for a user."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     claims = {
         "sub": user_id,
         "email": email,
