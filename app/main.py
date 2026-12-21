@@ -7,15 +7,23 @@ OpenAPI schema at ``/openapi.json``.
 
 from __future__ import annotations
 
+import logging
+import time
 from contextlib import asynccontextmanager
 from collections.abc import AsyncIterator
 from pathlib import Path
 
-from fastapi import FastAPI
-from fastapi.responses import HTMLResponse
+from fastapi import Depends, FastAPI, Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from sqlalchemy import text
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app import __version__
-from app.database import init_db
+from app.config import get_settings
+from app.database import get_db, init_db
+from app.logging_config import ACCESS_LOGGER, configure_logging
+
 from app.routers import auth, documents, keys
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -39,6 +47,7 @@ anyone can verify a signature independently.
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    configure_logging(get_settings().log_level)
     # Create tables if they don't yet exist. (Alembic migrations are future work.)
     init_db()
     yield
@@ -51,6 +60,33 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_access_logger = logging.getLogger(ACCESS_LOGGER)
+
+
+@app.middleware("http")
+async def log_requests(request: Request, call_next):
+    """Time each request, add an ``X-Process-Time-Ms`` header, and log it.
+
+    Only method/path/status/duration/client are logged — never headers (which
+    carry the bearer token) or bodies."""
+    start = time.perf_counter()
+    response = await call_next(request)
+    duration_ms = round((time.perf_counter() - start) * 1000, 2)
+    response.headers["X-Process-Time-Ms"] = str(duration_ms)
+    _access_logger.info(
+        "request",
+        extra={
+            "event": "http_request",
+            "method": request.method,
+            "path": request.url.path,  # path only — query strings may hold data
+            "status": response.status_code,
+            "duration_ms": duration_ms,
+            "client": request.client.host if request.client else "unknown",
+        },
+    )
+    return response
+
+
 app.include_router(auth.router)
 app.include_router(keys.router)
 app.include_router(documents.router)
@@ -58,7 +94,24 @@ app.include_router(documents.router)
 
 @app.get("/health", tags=["meta"], summary="Liveness check")
 def health() -> dict[str, str]:
+    """Liveness: the process is up. Does not touch the database."""
     return {"status": "ok"}
+
+
+@app.get("/ready", tags=["meta"], summary="Readiness check (verifies the database)")
+def ready(db: Session = Depends(get_db)) -> JSONResponse:
+    """Readiness: the app can serve traffic, including reaching the database.
+
+    Returns ``503`` if the database round-trip fails, so an orchestrator can
+    hold traffic until the dependency recovers."""
+    try:
+        db.execute(text("SELECT 1"))
+    except SQLAlchemyError:
+        _access_logger.warning("readiness check failed", extra={"event": "not_ready"})
+        return JSONResponse(
+            status_code=503, content={"status": "not_ready", "detail": "database unavailable"}
+        )
+    return JSONResponse(status_code=200, content={"status": "ready"})
 
 
 @app.get("/info", tags=["meta"], summary="Service metadata")

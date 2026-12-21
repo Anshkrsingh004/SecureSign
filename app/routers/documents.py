@@ -10,6 +10,7 @@ from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import AuditLog, Document, User
+from app.ratelimit import rate_limit
 from app.schemas import (
     AuditEntry,
     DocumentDetailResponse,
@@ -21,6 +22,9 @@ from app.services import signing, verification
 router = APIRouter(prefix="/documents", tags=["documents"])
 
 _CHUNK_SIZE = 64 * 1024
+
+_sign_rate_limit = rate_limit("sign", lambda s: s.rate_limit_sign)
+_verify_rate_limit = rate_limit("verify", lambda s: s.rate_limit_verify)
 
 
 async def _read_upload_limited(file: UploadFile, max_size: int) -> bytes:
@@ -44,7 +48,12 @@ async def _read_upload_limited(file: UploadFile, max_size: int) -> bytes:
     return b"".join(chunks)
 
 
-@router.post("/sign", response_model=SignResponse, summary="Sign an uploaded document")
+@router.post(
+    "/sign",
+    response_model=SignResponse,
+    summary="Sign an uploaded document",
+    dependencies=[Depends(_sign_rate_limit)],
+)
 async def sign_document(
     file: UploadFile = File(..., description="The document to sign."),
     key_id: str = Form(..., description="Id of the key to sign with (must be owned by you)."),
@@ -81,7 +90,12 @@ async def sign_document(
     )
 
 
-@router.post("/verify", response_model=VerifyResponse, summary="Verify a document's signature")
+@router.post(
+    "/verify",
+    response_model=VerifyResponse,
+    summary="Verify a document's signature",
+    dependencies=[Depends(_verify_rate_limit)],
+)
 async def verify_document(
     file: UploadFile = File(..., description="The document to verify."),
     doc_id: str | None = Form(None, description="Verify against a stored document."),

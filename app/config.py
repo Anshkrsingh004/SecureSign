@@ -56,6 +56,19 @@ class Settings(BaseSettings):
     # How long an issued access token stays valid, in minutes.
     access_token_expire_minutes: int = 30
 
+    # --- Hardening ----------------------------------------------------------
+    # Log level for the structured application logger.
+    log_level: str = "INFO"
+
+    # Rate limiting. Limits are "requests per window" per client IP, per scope.
+    # Disable in tests. Note: the limiter is per-process (per Cloud Run
+    # instance), so it's a basic guard, not a distributed quota.
+    rate_limit_enabled: bool = True
+    rate_limit_window_seconds: int = 60
+    rate_limit_auth: int = 10  # login attempts / window / IP
+    rate_limit_sign: int = 60  # sign requests / window / IP
+    rate_limit_verify: int = 120  # verify requests / window / IP
+
     @field_validator("jwt_secret")
     @classmethod
     def _validate_jwt_secret(cls, value: str) -> str:

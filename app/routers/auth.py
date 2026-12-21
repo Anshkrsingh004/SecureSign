@@ -10,11 +10,15 @@ from app.config import get_settings
 from app.database import get_db
 from app.dependencies import get_current_user
 from app.models import User
+from app.ratelimit import rate_limit
 from app.schemas import TokenResponse, UserCreateRequest, UserResponse
 from app.security import create_access_token
 from app.services import users
 
 router = APIRouter(prefix="/auth", tags=["auth"])
+
+# Throttle login by client IP to blunt password brute-forcing.
+_login_rate_limit = rate_limit("auth", lambda s: s.rate_limit_auth)
 
 
 @router.post(
@@ -34,7 +38,12 @@ def register(payload: UserCreateRequest, db: Session = Depends(get_db)) -> UserR
     return UserResponse.model_validate(user)
 
 
-@router.post("/token", response_model=TokenResponse, summary="Log in for an access token")
+@router.post(
+    "/token",
+    response_model=TokenResponse,
+    summary="Log in for an access token",
+    dependencies=[Depends(_login_rate_limit)],
+)
 def login(
     form_data: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)
 ) -> TokenResponse:
